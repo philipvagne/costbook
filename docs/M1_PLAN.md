@@ -1,6 +1,6 @@
 # M1 plan: login and venues
 
-Status: **proposal, waiting for approval.** No feature code is written yet.
+Status: **approved 2026-12-03** (with the decisions in section 10). Work proceeds one sub-step at a time, with a stop for review after each.
 Source: `docs/PROJECT_PLAN.md` (M1 row and "Login options") and `CLAUDE.md` (security rules).
 
 **M1 is done when** (from the plan): Google sign-in and email link both work, accounts with the same email merge, the venue-scoping helper exists, and the isolation tests pass. I add: CI is green, every new screen has Swedish and English text with loading, empty and error states, and no login token is ever stored in JavaScript-readable storage.
@@ -24,7 +24,7 @@ Choices explained:
 
 - **Why a separate `memberships` table instead of `users.venue_id`?** It costs one extra table and means we never have to redo the model when a second staff member or a second venue shows up. The plan's "each user belongs to a venue" is simply "each user has one membership" in the M1 screens.
 - **Why store the email only once, on `users`?** "The same verified email is the same account" (CLAUDE.md). One unique column enforces that rule in the database itself, so no code path can create two accounts for one email.
-- **`role`**: M1 only creates `owner`. The column exists so inviting staff later does not need a data change. See open question 3.
+- **`role`**: a plain text column (not a database enum, so adding a role later needs no migration). M1 only creates `owner`. Candidate roles for later, **not built now**: `owner`; `manager`; `staff` (sees recipes and costs, not supplier prices); `accountant` (read-only invoices). Each will need its own rules about what it may see, decided when invites are built.
 - **Business tables do not exist yet** (ingredients start in M2). They will all carry `venue_id`, as CLAUDE.md requires.
 
 `users`, `login_identities`, `login_tokens` and `sessions` do **not** carry `venue_id` (the plan's rule: "every table except users, identities and tokens"). `sessions` is the same kind of table as those.
@@ -77,6 +77,11 @@ Why `sub` and not email as the main key: a Google account can change its email a
 1. `SameSite=Lax` already stops the browser attaching the cookie to most cross-site requests.
 2. Every state-changing request (`POST`, `PUT`, `PATCH`, `DELETE`) must also carry an `X-CSRF-Token` header whose value matches the one stored in the session row. The front end gets this value from `GET /api/auth/me` and keeps it **in memory only** (not in storage). A foreign site cannot read our API's answers, so it cannot know the value.
 3. The login endpoints (no session exists yet) check the `Origin` header instead.
+
+**What happens after a page refresh?** The CSRF value is not lost, because the browser never was its home: the **server** keeps it in the `sessions` row. "In memory only" means only that the *browser* does not save it anywhere (no storage, no cookie it can read). After a refresh the page starts empty, and on start-up it calls `GET /api/auth/me` anyway (it has to, to learn whether anyone is signed in). The browser sends the HttpOnly session cookie automatically, the API finds the session and returns the stored CSRF value in the answer, and the front end puts it back in memory. So there is one start-up call, and every tab does the same. Details:
+- `/me` is sent with `Cache-Control: no-store`, so the value is never cached.
+- If a state-changing request is ever refused for a missing or wrong CSRF value (for example the session was replaced in another tab), the API client calls `/me` once to refresh it and retries once. If that also fails, the person is shown the sign-in page.
+- Returning the value in an answer is safe because another website cannot read our API's answers (browsers' same-origin rule, and we send no CORS permission headers).
 
 **Logout:** `POST /api/auth/logout` deletes the session row and clears the cookie.
 
@@ -157,15 +162,21 @@ Manual check list for M1.7: cookie shows `HttpOnly` and `SameSite=Lax` in the br
 
 Each step is a few small commits, and I stop at the end of each step for your review, as in M0.
 
-## 7. New dependencies (you approve each; none added yet)
+## 7. New dependencies (approved: `react-router-dom`, `openapi-fetch`, `authlib`; each is added in the step that needs it, not before)
 
-**Back end (Python):**
+**Back end (Python), added at M1.6:**
 
 | Package | Why |
 |---|---|
-| `authlib` | The OpenID Connect client for Google (planned in CLAUDE.md). Does the redirect, token exchange and ID-token checks so we do not hand-write security code. |
-| `httpx` | Authlib's async client calls Google through it. (We use `httpx2` for tests; both can be installed. I will check they do not clash **before** adding it.) |
-| `itsdangerous` | Starlette's `SessionMiddleware` needs it to sign the short-lived redirect cookie that Authlib uses for `state` and `nonce`. |
+| `authlib` | The OpenID Connect client for Google (planned in CLAUDE.md). Does the redirect, token exchange and ID-token checks so we do not hand-write security code. It brings `cryptography`, `cffi`, `joserfc` and `pycparser` with it (checked: all have ready-made packages for Python 3.15 on Windows and Linux). |
+
+**Checked, answer to "does Authlib need plain `httpx` next to `httpx2`?": No.** Authlib 1.9.11 (the current version) imports `httpx2` first and only falls back to `httpx` with a deprecation warning. So we keep **one** HTTP library, `httpx2`. One consequence: `httpx2` moves from `requirements-dev.txt` to `requirements.txt`, because the app itself (not just tests) will use it at run time. I will say so in a decision note when it happens.
+
+**`itsdangerous`: what it is, and whether we need it.** It is a small library that **signs** a piece of text so that nobody can change it without being noticed (the signature is a keyed hash). Our own sessions do **not** need it: they are random tokens looked up in the database. The only reason it appears is that Authlib's Starlette integration keeps the short-lived Google login values (`state`, `nonce`, PKCE verifier) in Starlette's `SessionMiddleware`, and that middleware signs its cookie with `itsdangerous`. So the real question is how to hold those values for the few seconds of the Google redirect:
+- **A. Authlib's default (needs `itsdangerous` + `SESSION_SECRET`).** Less security code written by us, the same mechanism most Authlib examples use. Drawback: one more package, one more secret, and a second kind of cookie to explain.
+- **B. Our own table `login_states`** (a random cookie that points to a database row with the values and a 10-minute expiry, the same idea as our sessions). Removes `itsdangerous` and `SESSION_SECRET`, and gives one mechanism to explain. Drawback: about 60 more lines of our own security-relevant code and a table.
+
+I lean towards **A** (a vetted library doing the state checks is the safer bet for a beginner), but both are defensible and this only matters at M1.6, so **we decide then**. Nothing is added now.
 
 I am **not** adding: an email-validation library (I do simple checks; the real validation is that the email arrives), a rate-limit library (database counts are enough for now), or a JWT library (we use random session tokens, not JWTs).
 
@@ -173,8 +184,8 @@ I am **not** adding: an email-validation library (I do simple checks; the real v
 
 | Package | Why |
 |---|---|
-| `react-router-dom` | Screens and links (you approved this for M1). |
-| `openapi-fetch` (optional, recommended) | A tiny typed `fetch` wrapper from the same authors as `openapi-typescript`. Paths, request bodies and answers are checked against the generated schema, and one place adds the cookie and CSRF header. The alternative is a hand-written `apiFetch` helper with a type for each call, about 40 lines. |
+| `react-router-dom` | Screens and links. Added in M1.4. |
+| `openapi-fetch` | A tiny typed `fetch` wrapper from the same authors as `openapi-typescript`. Paths, request bodies and answers are checked against the generated schema, and one place adds the cookie and CSRF header. Added in M1.4. |
 
 ## 8. What you must do by hand: Google OAuth client
 
@@ -197,7 +208,7 @@ Needed only for M1.6. Google changes its console's menu names from time to time,
 |---|---|
 | `GOOGLE_CLIENT_ID` | the client ID (ends in `.apps.googleusercontent.com`) |
 | `GOOGLE_CLIENT_SECRET` | the client secret |
-| `SESSION_SECRET` | a long random string for signing the short redirect cookie. Make one with `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
+| `SESSION_SECRET` | **only if we choose option A in section 7.** A long random string for signing the short redirect cookie. Make one with `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
 | `APP_ENV` | `development` |
 | `APP_BASE_URL` | `http://localhost:5173` |
 | `COOKIE_SECURE` | `false` (development only) |
@@ -208,19 +219,9 @@ I will add the same names with placeholder values to `.env.example`. CI needs no
 
 For real users later: switch the consent screen to **In production**. With these basic scopes Google does not need a review, but it asks for a privacy-policy link and a verified domain, which fits the plan's "write a short privacy policy before real users" (M7). Add the production redirect address then.
 
-## 9. Risks and open questions
+## 9. Risks
 
-**Questions for you (I recommend the first option in each):**
-
-1. **IDs: UUID or numbers?** UUIDs are not guessable or countable (a public address like `/v/3` leaks how many venues exist) and are what most professional systems use; they are a bit longer to read in the database. Recommend UUID.
-2. **Console login link in the API terminal** needs an exception to "never log tokens". Okay if it is dev-only, prints only the link, and the app refuses to start with it in production? Recommend yes.
-3. **Roles.** I will create only `owner` in M1. From your years in bars: what roles will a venue realistically need later (owner, manager, someone who only sees costs but not prices)? It decides the later invite work, not M1, but I would rather ask than guess.
-4. **Several venues per person.** The data model allows it. In M1 screens I propose: no venue switcher; after login you go to your first venue. Is that fine, or does the first demo need a switcher (for example someone running two bars)?
-5. **Session length:** fixed 30 days from login (simple, recommended) or "30 days since last use" (friendlier, slightly more database writing and more to explain)?
-6. **Row-level security in Postgres** as a second safety net: leave it for later (recommended) or include it now?
-
-**Risks:**
-- **Authlib with `httpx2`/Python 3.15:** Authlib's Starlette client expects `httpx`. I will test that it installs and works on 3.15 before committing to it. If it does not, the fallback is to do the (short) OIDC code exchange myself with `httpx` and Authlib's token checking only.
+- **Authlib on Python 3.15:** Authlib supports `httpx2` (checked), and its dependencies have Python 3.15 packages, but its listed supported Python versions stop at 3.14. It is pure Python, so I expect no problem, and I will run its tests in our suite at M1.6 before relying on it.
 - **Secure cookies on `http://localhost`:** browsers accept them on localhost in most cases, but behaviour differs a little between browsers, which is why `COOKIE_SECURE` is configurable. The `__Host-` name prefix may need a development exception. I will verify in your browser.
 - **No per-IP rate limit.** One attacker could still ask for many links for different addresses, up to the global cap. A proper per-IP limit belongs at the reverse proxy in M7.
 - **Email scanners opening links** are handled by the "Sign in" button page. Corporate scanners that *click buttons* are very rare.
@@ -229,3 +230,16 @@ For real users later: switch the consent screen to **In production**. With these
 - **Account deletion** ("a way to delete a venue's data", from the security checklist) is not in M1. It goes on the "Next" list.
 - **Login CSRF and open redirects:** after login I only redirect to paths inside our own app (never to an address taken from the request), so the "return to where you were" feature cannot send people to a bad site.
 - **Scope:** invites, password login, avatar, user settings and venue editing are out of M1 on purpose.
+
+## 10. Decisions made (2026-12-03)
+
+| Question | Decision |
+|---|---|
+| IDs | UUIDs |
+| Dev-only login link in the API terminal | Yes, with guardrails: only when `APP_ENV=development`; the app **refuses to start** with the console sender in any other environment; **a test proves the refusal**. The link is printed without the email address. Recorded in `docs/decisions/0007-dev-login-link-in-console.md`; `CLAUDE.md` gets a pointer to it when it is built (M1.2). |
+| Roles | Only `owner` in M1; `role` is a plain text column. Candidates for later (not built): owner, manager, staff, accountant (see section 1) |
+| Venue switcher | None in M1; after login you go to your first venue |
+| Session length | Fixed 30 days from login |
+| Postgres row-level security | Not now. Recorded as a candidate hardening step for M7 in `docs/decisions/0006-row-level-security-candidate.md` |
+| `openapi-fetch` | Yes (added in M1.4) |
+| Dependencies | `react-router-dom`, `openapi-fetch`, `authlib` approved. `itsdangerous` open: decide at M1.6 (section 7) |
