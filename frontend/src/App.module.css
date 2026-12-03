@@ -1,0 +1,7 @@
+/* CSS Modules: the class name "page" below is made unique to this file automatically,
+   so it can never clash with a "page" class in another component. */
+.page {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: var(--space-4);
+}
