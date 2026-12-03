@@ -10,7 +10,9 @@ class Base(DeclarativeBase):
     """All database tables inherit from this."""
 
 
-engine = create_engine(get_settings().database_url)
+# connect_timeout: give up after 5 seconds if the database does not answer (on Windows a
+# stopped database can otherwise leave the app waiting a long time).
+engine = create_engine(get_settings().database_url, connect_args={"connect_timeout": 5})
 SessionLocal = sessionmaker(engine)
 
 

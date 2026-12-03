@@ -23,16 +23,20 @@ The full plan is in `docs/PROJECT_PLAN.md`. Read it before starting any mileston
 - Add libraries only when a milestone needs them, and **ask before adding any dependency** (Python or npm), saying why.
 
 ## Commands
-Keep this section up to date as the project grows.
-- Run the API: `cd backend && uvicorn app.main:app --reload` (fill in once set up in M0)
-- Run the front end: `cd frontend && npm run dev`
-- Docker (verified in CI, optional locally): `docker compose up --build`
-- API tests: `cd backend && pytest -q`
-- API lint: `cd backend && ruff check . && ruff format --check .`
-- Migrate: `cd backend && alembic upgrade head`
+Keep this section up to date as the project grows. Shell is Git Bash on Windows; run from the repo root. The back end uses its virtual environment at `backend/.venv` (use `.venv/Scripts/python -m ...`).
+- Run the API (checks the database, migrates, starts): `./scripts/start-api.sh` (API on port 8000)
+- Run the front end: `./scripts/start-frontend.sh` (open http://localhost:5173)
+- All CI checks except Docker: `./scripts/check-all.sh`
+- Docker (verified in CI, optional locally): `docker compose up --build` (needs `POSTGRES_PASSWORD`; http://localhost:8080)
+- API tests: `cd backend && .venv/Scripts/python -m pytest -q`
+- API lint: `cd backend && .venv/Scripts/python -m ruff check . && .venv/Scripts/python -m ruff format --check .`
+- Migrate: `cd backend && .venv/Scripts/python -m alembic upgrade head`
+- New migration: write it in `backend/alembic/versions/` (numbered, e.g. `0002_...py`)
 - Front-end tests: `cd frontend && npm test`
 - Front-end lint and types: `cd frontend && npm run lint && npm run typecheck`
-- Regenerate API types for the UI: (fill in once set up in M0)
+- Regenerate API types for the UI (after any API change): `cd backend && .venv/Scripts/python -m scripts.export_openapi && cd ../frontend && npm run gen:api`, then commit `frontend/src/api/`
+- Secret check: `git config core.hooksPath .githooks` once per clone; baseline in `.secrets.baseline`
+- If the database is not running: see README.md ("If the database is not running")
 
 ## Rules
 

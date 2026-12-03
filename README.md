@@ -1,0 +1,93 @@
+# Costbook (working title)
+
+A web app for bars, restaurants, cafés and bakeries. You enter ingredient prices (by hand or from supplier invoices) and build products from them. The app shows what each portion costs to make, **excluding moms**. You decide the sales price; the app never sets prices.
+
+Status: milestone M0 (project set-up). There is no real functionality yet, only a status page that proves the front end, the API and the database work together. See [docs/PROJECT_PLAN.md](docs/PROJECT_PLAN.md) for the plan and [docs/decisions/](docs/decisions/) for why things are the way they are.
+
+Licence: [MIT](LICENSE).
+
+## How to start everything
+
+All commands are for **Git Bash** on Windows, run from the repository root (`D:/costbook`).
+
+### One time only
+
+1. **Database.** PostgreSQL 16 or newer must be installed and running. Create a user `costbook` and two databases, `costbook` and `costbook_test`, both owned by that user.
+2. **Settings.** Copy `.env.example` to `.env` and replace `CHANGE_ME` with the `costbook` user's password (in both URLs). `.env` is ignored by git. Never commit it.
+3. **Back end packages.**
+   ```bash
+   cd backend && py -3.15 -m venv .venv && .venv/Scripts/python -m pip install -r requirements-dev.txt && cd ..
+   ```
+4. **Front end packages.**
+   ```bash
+   cd frontend && npm install && cd ..
+   ```
+5. **Secret check before each commit** (once per clone):
+   ```bash
+   git config core.hooksPath .githooks
+   ```
+
+### Every time
+
+Use two terminals.
+
+```bash
+./scripts/start-api.sh
+```
+
+Checks the database, brings the tables up to date, then starts the API on http://localhost:8000. Interactive API docs are at http://localhost:8000/docs.
+
+```bash
+./scripts/start-frontend.sh
+```
+
+Starts the front end on **http://localhost:5173**. This is the address to open. The dev server forwards everything starting with `/api` to the API.
+
+You should see "Costbook", a language switch (Svenska / English) and two lines saying the application and the database are working.
+
+### Tests and checks
+
+| What | Command |
+|---|---|
+| Everything CI runs, except Docker | `./scripts/check-all.sh` |
+| Back end tests only | `cd backend && .venv/Scripts/python -m pytest -q` |
+| Back end lint | `cd backend && .venv/Scripts/python -m ruff check . && .venv/Scripts/python -m ruff format --check .` |
+| Front end tests only | `cd frontend && npm test` |
+| Front end lint and types | `cd frontend && npm run lint && npm run typecheck` |
+
+The back end tests use the `costbook_test` database, never `costbook`.
+
+### If the database is not running
+
+Symptoms: `start-api.sh` prints "Cannot reach the database", or the page says the database is not responding.
+
+1. Open **Services** (press Win+R, type `services.msc`) and look for **postgresql-x64-19**. If its status is not "Running", right-click it and choose **Start**. (If you installed another version, the number differs.)
+2. Or, in an **administrator** PowerShell: `Start-Service postgresql-x64-19`.
+3. If it is running but you still cannot connect, check that the password in `.env` is the `costbook` user's password and that the port is 5432.
+4. If the password contains characters like `@`, `:` or `/`, they must be URL-encoded in `.env` (or pick a simpler password).
+
+Giving up after 5 seconds is deliberate, so a stopped database shows a clear message instead of freezing.
+
+### When the API changes
+
+The front end's TypeScript types are generated from the API's description, never written by hand:
+
+```bash
+cd backend && .venv/Scripts/python -m scripts.export_openapi && cd ../frontend && npm run gen:api
+```
+
+Commit the changed files in `frontend/src/api/`. A back end test and CI fail if you forget.
+
+### Docker (optional, mainly for CI)
+
+`docker-compose.yml` runs the database, API and front end together at http://localhost:8080 (set `POSTGRES_PASSWORD` in `.env` first). Docker is **not installed on the development machine**, so this is only verified by GitHub Actions. Normal development does not need it.
+
+## Folder structure
+
+```
+backend/     Python API (FastAPI), database migrations (Alembic), tests (pytest)
+frontend/    React + TypeScript app (Vite), tests (Vitest)
+docs/        Plan and decision notes
+scripts/     Start-up and check scripts
+.github/     CI (GitHub Actions)
+```
