@@ -1,0 +1,17 @@
+{
+  "appName": "Costbook",
+  "language": {
+    "label": "Språk",
+    "sv": "Svenska",
+    "en": "English"
+  },
+  "status": {
+    "title": "Systemstatus",
+    "loading": "Kontrollerar anslutningen …",
+    "apiOk": "Programmet svarar.",
+    "databaseOk": "Databasen fungerar.",
+    "databaseDown": "Databasen svarar inte just nu.",
+    "error": "Vi kan inte nå servern just nu. Kontrollera att den är igång och försök igen.",
+    "retry": "Försök igen"
+  }
+}

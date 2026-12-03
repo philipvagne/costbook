@@ -5,3 +5,10 @@
   margin: 0 auto;
   padding: var(--space-4);
 }
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+}

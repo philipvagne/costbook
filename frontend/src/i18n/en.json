@@ -1,0 +1,17 @@
+{
+  "appName": "Costbook",
+  "language": {
+    "label": "Language",
+    "sv": "Svenska",
+    "en": "English"
+  },
+  "status": {
+    "title": "System status",
+    "loading": "Checking the connection …",
+    "apiOk": "The application is responding.",
+    "databaseOk": "The database is working.",
+    "databaseDown": "The database is not responding right now.",
+    "error": "We can't reach the server right now. Check that it is running and try again.",
+    "retry": "Try again"
+  }
+}
