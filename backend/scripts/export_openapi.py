@@ -11,6 +11,14 @@ from app.main import app
 
 OUTPUT = Path(__file__).resolve().parents[2] / "frontend" / "src" / "api" / "openapi.json"
 
-OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-OUTPUT.write_text(json.dumps(app.openapi(), indent=2, sort_keys=True) + "\n", encoding="utf-8")
-print(f"Wrote {OUTPUT}")
+
+def openapi_text() -> str:
+    """The OpenAPI description as text, with LF line endings on every operating system."""
+    return json.dumps(app.openapi(), indent=2, sort_keys=True) + "\n"
+
+
+if __name__ == "__main__":
+    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
+    # write_bytes avoids Windows turning "\n" into "\r\n".
+    OUTPUT.write_bytes(openapi_text().encode("utf-8"))
+    print(f"Wrote {OUTPUT}")
