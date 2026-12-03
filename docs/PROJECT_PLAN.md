@@ -89,8 +89,8 @@ Two parts: a **Python API** that holds all the logic and data, and a **React fro
 
 | Part | Choice | Why |
 |---|---|---|
-| API | Python 3.13, FastAPI (JSON) | You know Python; FastAPI produces an OpenAPI description automatically |
-| Database | PostgreSQL 16, SQLAlchemy 2, Alembic migrations | You know Postgres; migrations from day one |
+| API | Python 3.15, FastAPI (JSON) | You know Python; FastAPI produces an OpenAPI description automatically |
+| Database | PostgreSQL 16 or newer, SQLAlchemy 2, Alembic migrations | You know Postgres; migrations from day one |
 | Money and quantities | `NUMERIC` / `Decimal` (sent to the browser as strings) | Never float, also across the API |
 | Front end | React + TypeScript (strict), Vite | Most common in job ads |
 | Front-end helpers | React Router, TanStack Query (server data), react-i18next (Swedish/English) | Standard choices; each is added only when the milestone needs it |
@@ -199,12 +199,13 @@ Each milestone includes **both** the API and the screens, with Swedish and Engli
 | Languages | Swedish and English from day one |
 | Repository | Public from day one, with the safeguards above |
 | Login | Google + email link, built with Authlib |
+| Styling | Plain CSS Modules (decisions/0001) |
+| Licence | MIT (decisions/0002) |
+| Versions | Python 3.15, PostgreSQL 16 or newer (decisions/0003) |
 
 ### Still open (and when to decide)
 | Decision | Decide at |
 |---|---|
-| Styling approach (plain CSS, Tailwind, or a component library; a component library saves the most time on forms and tables) | M0 |
-| Licence for the public repo (MIT is common; or "all rights reserved") | M0 |
 | AI model for extraction (cost vs accuracy, measured on the sample sets) | M3 |
 | Email sending service | M1 (dev can show the link on screen), required by M7 |
 | Hosting provider (EU region) | M7 |

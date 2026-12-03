@@ -14,12 +14,12 @@ The full plan is in `docs/PROJECT_PLAN.md`. Read it before starting any mileston
 - He worked 12+ years in bars. For anything about how a bar works, **ask him rather than guessing**. For food and bakery workflows, don't assume: ask or flag the uncertainty. The product's users are non-technical.
 
 ## Stack (change only by agreement)
-- `backend/`: Python 3.13, FastAPI (JSON API), PostgreSQL 16, SQLAlchemy 2, Alembic, pytest, ruff.
+- `backend/`: Python 3.15, FastAPI (JSON API), PostgreSQL 16 or newer, SQLAlchemy 2, Alembic, pytest, ruff.
 - `frontend/`: React, TypeScript (strict), Vite, React Router, TanStack Query, react-i18next, Vitest + React Testing Library, Playwright (few end-to-end tests), ESLint, Prettier.
 - Login: Google sign-in (OpenID Connect) plus email link, built with Authlib, cookie sessions.
 - AI extraction through the Anthropic API behind a small interface.
 - Local development runs natively: PostgreSQL is installed on the developer's machine, and disk space on C: is limited, so **do not assume Docker is available locally**. Dockerfiles and `docker-compose.yml` are still maintained and verified by GitHub Actions CI.
-- The machine has Python 3.15 and Node 24 installed. Check that our Python dependencies support 3.15; if not, tell the developer and install 3.13 with `py install 3.13`.
+- The machine has Python 3.15, PostgreSQL 19 and Node 24 installed. We use Python 3.15 everywhere (see `docs/decisions/0003-versions-python-postgres.md`). CI runs PostgreSQL 16.
 - Add libraries only when a milestone needs them, and **ask before adding any dependency** (Python or npm), saying why.
 
 ## Commands
