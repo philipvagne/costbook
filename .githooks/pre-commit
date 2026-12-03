@@ -1,0 +1,20 @@
+#!/bin/sh
+# Blocks a commit if a staged file looks like it contains a secret (password, API key, token).
+# Known harmless findings (like the CHANGE_ME placeholder in .env.example) are listed in
+# .secrets.baseline. Turn this hook on once per clone with:  git config core.hooksPath .githooks
+
+HOOK=backend/.venv/Scripts/detect-secrets-hook
+[ -x "$HOOK" ] || HOOK=backend/.venv/bin/detect-secrets-hook
+if [ ! -x "$HOOK" ]; then
+  echo "detect-secrets is not installed. Run: cd backend && pip install -r requirements-dev.txt"
+  exit 1
+fi
+
+git diff --cached --name-only --diff-filter=ACM -z \
+  | xargs -0 -r "$HOOK" --baseline .secrets.baseline --exclude-files 'package-lock\.json' || {
+  echo ""
+  echo "Commit blocked: possible secret found (see above)."
+  echo "If it is a real secret: remove it, and revoke it if it was ever shared."
+  echo "If it is harmless: run  backend/.venv/Scripts/detect-secrets scan --baseline .secrets.baseline"
+  exit 1
+}
