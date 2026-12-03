@@ -88,12 +88,14 @@ jobs:
         run: |
           docker compose up -d
           for i in $(seq 1 30); do
-            if curl -fsS http://localhost:8080/api/health | grep -q '"database":true'; then
+            if curl -fsS --max-time 5 http://localhost:8080/api/health | grep -q '"database":true'; then
               echo "Healthy"; exit 0
             fi
             sleep 2
           done
-          docker compose logs
+          echo "::error::Health check timed out. State of the containers and the back end log:"
+          docker compose ps -a
+          docker compose logs backend
           exit 1
       - if: always()
         run: docker compose down -v
