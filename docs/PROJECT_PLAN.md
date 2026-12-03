@@ -1,6 +1,7 @@
 # Costbook: Project Plan (working title)
 
 Status: draft v3.1, written before any code. Update it as decisions are made.
+**Progress: M0 done (2026-12-03). M1 is next; see docs/M1_PLAN.md.**
 Changes since v2: React + TypeScript front end with a separate Python API; Swedish/English built in from the start; public repository from day one (with safeguards); decisions list updated.
 Changes since v3: local development uses a native PostgreSQL install (the developer's machine has little free space on C:), so Docker is not required locally. The Docker setup is still written, and verified in CI.
 
@@ -117,6 +118,11 @@ The developer's machine has limited disk space on C:, so local development does 
 - The Python virtual environment and `node_modules` live inside the project folder (on D:).
 - The Dockerfiles and `docker-compose.yml` are still written and kept working, and **CI builds and runs the images**, so they are verified even though they are not run locally. Docker Desktop can be added later, installed with its program and data on D:.
 
+Lessons from M0 (kept here so they are not learned twice):
+- **Run Alembic as `python -m alembic`, not plain `alembic`.** The plain command puts only its own install folder on Python's import path, so `from app import models` in `alembic/env.py` fails with `No module named 'app'`. It passed locally (where we always used `python -m`) and crashed inside the Docker image. The `-m` form adds the current folder, which is where `app/` lives.
+- **Docker could only be tested in CI**, so the CI job prints the container state and the back end log when the health check fails. Keep that.
+- **nginx looks up the `backend` host name per request**, so the front end container starts even if the API is down and answers 502 instead of refusing to start.
+
 ### Login options (what you see on most sites, and what we do)
 | Option | v1? | Notes |
 |---|---|---|
@@ -163,7 +169,7 @@ Each milestone includes **both** the API and the screens, with Swedish and Engli
 
 | # | Milestone | Done when |
 |---|---|---|
-| M0 | Repo, tooling, CI, Dockerfiles + Docker Compose (verified in CI), empty API + empty React app talking to each other, i18n set up, generated API types, secret scanning, CLAUDE.md | Starting the API and the front end locally (native PostgreSQL) shows a page that loads data from the API in both languages; CI is green and builds the Docker images; one test passes in each part |
+| M0 (**done**) | Repo, tooling, CI, Dockerfiles + Docker Compose (verified in CI), empty API + empty React app talking to each other, i18n set up, generated API types, secret scanning, CLAUDE.md | Starting the API and the front end locally (native PostgreSQL) shows a page that loads data from the API in both languages; CI is green and builds the Docker images; one test passes in each part |
 | M1 | Login and venues | Google sign-in and email link both work, same-email accounts merge, tenant helper exists, isolation tests pass |
 | M2 | Ingredients, units, price history | Add/edit by hand, unit families and conversions tested, history shown |
 | M3 | Invoices | Manual line entry first, then upload + extraction (fake first, then real), shared review screen, match memory |
