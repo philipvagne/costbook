@@ -35,3 +35,18 @@ def client(test_engine):
     app.dependency_overrides[get_db] = override_get_db
     yield TestClient(app)
     app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def db(test_engine):
+    """A database session for one test. Everything it writes is rolled back afterwards, so
+    tests never leave data behind and never affect each other."""
+    connection = test_engine.connect()
+    outer = connection.begin()
+    # "create_savepoint": if a test triggers a database error and rolls back, only the test's
+    # own work is undone, not the outer transaction.
+    session = Session(connection, join_transaction_mode="create_savepoint")
+    yield session
+    session.close()
+    outer.rollback()
+    connection.close()
