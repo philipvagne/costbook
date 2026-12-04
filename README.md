@@ -86,6 +86,8 @@ Commit the changed files in `frontend/src/api/`. A back end test and CI fail if 
 
 `docker-compose.yml` runs the database, API and front end together at http://localhost:8080 (set `POSTGRES_PASSWORD` in `.env` first). Docker is **not installed on the development machine**, so this is only verified by GitHub Actions. Normal development does not need it.
 
+**The Docker demo stack runs in development mode over plain http (`APP_ENV=development`, cookies without `Secure`) and is not for production.** A real deployment needs its own settings (see `docs/decisions/0008-unsafe-settings-are-refused.md`).
+
 ## Folder structure
 
 ```

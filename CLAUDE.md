@@ -96,6 +96,11 @@ Keep this section up to date as the project grows. Shell is Git Bash on Windows;
 5. "Should fix" items: fix the cheap ones; list the rest for the developer.
 6. **Never push.** The developer pushes.
 7. End each report with the reviewer's verdict and its "What to check by hand" list, plus anything you are unsure about or could not verify.
+8. "What to check by hand" must be written for a beginner: one step at a time, saying
+which window to use (Git Bash, pgAdmin, browser), the exact command, what the result
+should look like, and what to do if it doesn't. Don't use <placeholders> where a value
+can be copied from earlier output; tell me where to find it. Keep it to the checks that
+need a human, and say which are optional.
 
 **Always stop and ask the developer before:** adding a dependency (Python or npm); changing the plan or the data model beyond what the plan says; any security design change (sessions, cookies, CSRF, token handling, login rules, tenant scoping); deleting files; anything touching deployment, CI secrets, `.env` or other secrets. Approval for one of these does not carry over to the next.
 
