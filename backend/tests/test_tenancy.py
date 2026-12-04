@@ -187,6 +187,42 @@ def test_a_saved_row_cannot_be_moved_to_another_venue(db, two_venues):
     db.rollback()
 
 
+def test_a_move_is_refused_even_when_the_row_was_expired(db, two_venues):
+    _, b, note_a, _ = two_venues
+    db.expire(note_a)  # the old venue_id is no longer loaded
+    note_a.venue_id = b.id
+    with pytest.raises(VenueChangeError):
+        db.flush()
+    db.rollback()
+
+
+def test_a_move_is_refused_right_after_a_commit(db, two_venues):
+    """Real sessions expire every loaded row on commit, so this is the common case."""
+    a, b, note_a, _ = two_venues
+    scope_for(db, a).commit()
+    note_a.venue_id = b.id
+    with pytest.raises(VenueChangeError):
+        db.flush()
+    db.rollback()
+
+
+def test_a_move_in_two_steps_is_refused(db, two_venues):
+    a, b, note_a, _ = two_venues
+    c = make_venue(db, "C")
+    note_a.venue_id = b.id
+    note_a.venue_id = c.id  # a -> b -> c within one flush
+    with pytest.raises(VenueChangeError):
+        db.flush()
+    db.rollback()
+
+
+def test_moving_away_and_back_is_not_a_move(db, two_venues):
+    a, b, note_a, _ = two_venues
+    note_a.venue_id = b.id
+    note_a.venue_id = a.id  # a -> b -> a: nothing changed in the end
+    db.flush()
+
+
 def test_other_changes_to_a_saved_row_are_still_fine(db, two_venues):
     _, _, note_a, _ = two_venues
     note_a.text = "edited"

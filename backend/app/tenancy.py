@@ -27,8 +27,11 @@ class VenueOwned:
     Never use it for `venues` itself or for tables that decide who has access (memberships).
     """
 
+    # active_history=True: when venue_id is set, SQLAlchemy first loads the old value, even if
+    # the row was expired (for example right after a commit). Without it the check that
+    # venue_id never changes (below) could not see the old value and would let a move through.
     venue_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("venues.id", ondelete="CASCADE"), index=True
+        ForeignKey("venues.id", ondelete="CASCADE"), index=True, active_history=True
     )
 
 
