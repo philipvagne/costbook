@@ -26,7 +26,9 @@
     "sending": "Sending …",
     "sentTitle": "Check your email",
     "sentText": "If {{email}} can sign in, we have sent a link there. It works for 15 minutes and only once.",
-    "useOtherEmail": "Use another address"
+    "useOtherEmail": "Use another address",
+    "google": "Sign in with Google",
+    "or": "or"
   },
   "verify": {
     "title": "Sign in",
@@ -50,7 +52,9 @@
     "not_found": "We cannot find what you are looking for.",
     "network": "We cannot reach the server right now. Check your connection and try again.",
     "unknown": "Something went wrong. Please try again in a moment.",
-    "invalid_venue_name": "Enter a name between 1 and 100 characters."
+    "invalid_venue_name": "Enter a name between 1 and 100 characters.",
+    "google_failed": "Google sign-in did not work. Try again, or use an email sign-in link.",
+    "google_not_available": "Google sign-in is not available right now. Use an email sign-in link."
   },
   "welcome": {
     "title": "Welcome! What is your place called?",

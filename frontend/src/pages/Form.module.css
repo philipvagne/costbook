@@ -11,3 +11,16 @@
   border-radius: 4px;
   font: inherit;
 }
+
+.googleButton {
+  display: inline-block;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.error {
+  color: var(--error);
+}

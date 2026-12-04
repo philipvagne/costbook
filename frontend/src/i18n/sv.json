@@ -26,7 +26,9 @@
     "sending": "Skickar …",
     "sentTitle": "Kolla din e-post",
     "sentText": "Om {{email}} kan logga in har vi skickat en länk dit. Den fungerar i 15 minuter och bara en gång.",
-    "useOtherEmail": "Använd en annan adress"
+    "useOtherEmail": "Använd en annan adress",
+    "google": "Logga in med Google",
+    "or": "eller"
   },
   "verify": {
     "title": "Logga in",
@@ -50,7 +52,9 @@
     "not_found": "Vi hittar inte det du letar efter.",
     "network": "Vi kan inte nå servern just nu. Kontrollera anslutningen och försök igen.",
     "unknown": "Något gick fel. Försök igen om en stund.",
-    "invalid_venue_name": "Skriv ett namn på mellan 1 och 100 tecken."
+    "invalid_venue_name": "Skriv ett namn på mellan 1 och 100 tecken.",
+    "google_failed": "Inloggningen med Google gick inte. Försök igen, eller använd en inloggningslänk med e-post.",
+    "google_not_available": "Inloggning med Google fungerar inte just nu. Använd en inloggningslänk med e-post."
   },
   "welcome": {
     "title": "Välkommen! Vad heter ditt ställe?",

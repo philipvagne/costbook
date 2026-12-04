@@ -97,6 +97,28 @@ describe('login page', () => {
     expect(await screen.findByLabelText('Email address')).toBeInTheDocument()
   })
 
+  it('has a Google button that is a plain link to the API', async () => {
+    fakeApi(SIGNED_OUT)
+    renderApp('/login')
+    const link = await screen.findByRole('link', { name: 'Logga in med Google' })
+    expect(link).toHaveAttribute('href', '/api/auth/google/login')
+  })
+
+  it('explains in plain language when Google sign-in failed', async () => {
+    fakeApi(SIGNED_OUT)
+    renderApp('/login?error=google_failed')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Inloggningen med Google gick inte')
+  })
+
+  it('ignores unknown error values in the address', async () => {
+    fakeApi(SIGNED_OUT)
+    renderApp('/login?error=<b>hacked</b>')
+    await screen.findByLabelText('E-postadress')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    // (the test's own address probe echoes the address; the page itself must not show it)
+    expect(screen.getByRole('main')).not.toHaveTextContent('hacked')
+  })
+
   it('sends someone who is already signed in to the start page', async () => {
     fakeApi(SIGNED_IN)
     renderApp('/login')
