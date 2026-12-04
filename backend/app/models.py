@@ -1,20 +1,27 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
+from decimal import Decimal
 
 from sqlalchemy import (
     CheckConstraint,
+    Date,
     DateTime,
     ForeignKey,
+    ForeignKeyConstraint,
     Index,
+    Numeric,
     String,
     UniqueConstraint,
     Uuid,
+    desc,
     func,
     text,
 )
-from sqlalchemy.orm import Mapped, mapped_column, validates
+from sqlalchemy.orm import Mapped, mapped_column, relationship, validates
 
 from app.db import Base
+from app.names import MAX_NAME_LENGTH, clean_name, name_key
+from app.tenancy import VenueOwned
 
 # Every id is a UUID: random, so ids can't be guessed or counted. The database also fills one
 # in (gen_random_uuid) if a row is ever inserted without an id.
@@ -146,3 +153,104 @@ class Membership(Base):
         if role not in ALLOWED_ROLES:
             raise ValueError(f"Unknown role {role!r}. Allowed: {', '.join(ALLOWED_ROLES)}")
         return role
+
+
+# --- M2: ingredients and their price history ---------------------------------------------------
+# Rules and reasons: docs/M2_PLAN.md section 4 and decision 0012 (composite foreign keys).
+
+UNIT_FAMILIES = ("volume", "weight", "count")
+UNITS = ("ml", "cl", "dl", "l", "g", "kg", "piece")  # same list as app/units.py (tested)
+PRICE_SOURCE_MANUAL = "manual"
+
+
+class Ingredient(VenueOwned, Base):
+    """Something a venue buys. It has ONE unit family, fixed when it is made. Never deleted,
+    only archived, because products and invoices will refer to it later."""
+
+    __tablename__ = "ingredients"
+    __table_args__ = (
+        # Needed so that other venue tables can point at (venue_id, id): the composite key.
+        UniqueConstraint("venue_id", "id", name="uq_ingredients_venue_id_id"),
+        CheckConstraint("unit_family IN ('volume', 'weight', 'count')", name="unit_family_valid"),
+        CheckConstraint(
+            f"length(name) BETWEEN 1 AND {MAX_NAME_LENGTH} AND name = btrim(name)",
+            name="name_valid",
+        ),
+        CheckConstraint("length(name_key) > 0", name="name_key_not_blank"),
+        # One live ingredient per name in a venue (archived ones may share a name).
+        Index(
+            "uq_ingredients_venue_id_name_key",
+            "venue_id",
+            "name_key",
+            unique=True,
+            postgresql_where=text("archived_at IS NULL"),
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    name: Mapped[str]
+    name_key: Mapped[str]  # set automatically from name, see _set_name
+    unit_family: Mapped[str]
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = created_at_column()
+
+    prices: Mapped[list["IngredientPrice"]] = relationship(back_populates="ingredient")
+
+    @validates("name")
+    def _set_name(self, key: str, value: str) -> str:
+        """The stored name is the cleaned one, and the matching key always follows it."""
+        cleaned = clean_name(value)
+        self.name_key = name_key(cleaned)
+        return cleaned
+
+
+class IngredientPrice(VenueOwned, Base):
+    """One price an ingredient had: what was typed (price, packs, pack size, unit) and what
+    the API worked out from it (cost per base unit). A mistaken price is soft-deleted
+    (deleted_at), never removed, so the history is never silently lost."""
+
+    __tablename__ = "ingredient_prices"
+    __table_args__ = (
+        # The composite foreign key: a price can only point at an ingredient of its OWN venue.
+        # No ON DELETE rule: price history must not disappear when something else is deleted.
+        ForeignKeyConstraint(
+            ["venue_id", "ingredient_id"],
+            ["ingredients.venue_id", "ingredients.id"],
+            name="fk_ingredient_prices_venue_id_ingredients",
+        ),
+        CheckConstraint("price > 0", name="price_positive"),
+        CheckConstraint("packs > 0", name="packs_positive"),
+        CheckConstraint("pack_size > 0", name="pack_size_positive"),
+        CheckConstraint("cost_per_base_unit > 0", name="cost_positive"),
+        CheckConstraint(
+            "pack_unit IN ('ml', 'cl', 'dl', 'l', 'g', 'kg', 'piece')", name="pack_unit_valid"
+        ),
+        CheckConstraint("source IN ('manual')", name="source_valid"),
+        # "Current price" lookup: the live prices of one ingredient, newest first.
+        Index(
+            "ix_ingredient_prices_current",
+            "venue_id",
+            "ingredient_id",
+            desc("effective_on"),
+            desc("created_at"),
+            postgresql_where=text("deleted_at IS NULL"),
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    ingredient_id: Mapped[uuid.UUID]  # NOT NULL: a NULL would switch the composite key off
+    price: Mapped[Decimal] = mapped_column(Numeric(14, 4))  # what was paid, ex moms
+    packs: Mapped[int]
+    pack_size: Mapped[Decimal] = mapped_column(Numeric(14, 4))
+    pack_unit: Mapped[str]
+    cost_per_base_unit: Mapped[Decimal] = mapped_column(Numeric(20, 10))  # per ml, g or piece
+    effective_on: Mapped[date] = mapped_column(Date)
+    source: Mapped[str] = mapped_column(default=PRICE_SOURCE_MANUAL)
+    # If the person is ever deleted, the price stays (created_by becomes empty).
+    created_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL")
+    )
+    created_at: Mapped[datetime] = created_at_column()
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    ingredient: Mapped[Ingredient] = relationship(back_populates="prices")
