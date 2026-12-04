@@ -77,6 +77,9 @@ class LoginToken(Base):
     __table_args__ = (
         # Used to count recent requests per email (rate limiting).
         Index("ix_login_tokens_email_created_at", "email", "created_at"),
+        # Same rule as users.email: otherwise "Anna@x.se" and "anna@x.se" would be counted as
+        # two different people by the rate limit.
+        CheckConstraint("email = lower(email)", name="email_lowercase"),
     )
 
     id: Mapped[uuid.UUID] = uuid_pk()
@@ -99,6 +102,7 @@ class UserSession(Base):
         ForeignKey("users.id", ondelete="CASCADE"), index=True
     )
     created_at: Mapped[datetime] = created_at_column()
+    # Indexed so that deleting expired sessions does not have to read the whole table.
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
 
 

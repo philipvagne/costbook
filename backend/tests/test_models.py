@@ -1,11 +1,12 @@
 """Tests for the M1.1 tables: the rules the database itself enforces."""
 
+import uuid
 from datetime import UTC, datetime, timedelta
 
 import pytest
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import inspect, select
+from sqlalchemy import inspect, select, text
 from sqlalchemy.exc import IntegrityError
 
 from app.models import (
@@ -83,10 +84,11 @@ def test_new_rows_get_an_id_and_a_timestamp(db):
     assert user.created_at.tzinfo is not None  # stored with a time zone
 
 
-def test_ids_are_not_sequential_numbers(db):
-    first, second = make_user(db, "a@example.com"), make_user(db, "b@example.com")
-    assert first.id != second.id
-    assert len(str(first.id)) == 36  # a UUID such as 3f2b8c1e-...
+def test_the_database_makes_an_id_itself_when_none_is_given(db):
+    """Raw SQL skips the application's own id, so this proves gen_random_uuid() works."""
+    new_id = db.execute(text("INSERT INTO venues (name) VALUES ('x') RETURNING id")).scalar_one()
+    assert isinstance(new_id, uuid.UUID)
+    assert new_id.version == 4  # random, not a counter
 
 
 # --- users --------------------------------------------------------------------------------
@@ -124,8 +126,6 @@ def test_a_user_can_have_identities_from_different_providers(db):
 
 
 def test_identity_needs_an_existing_user(db):
-    import uuid
-
     db.add(LoginIdentity(user_id=uuid.uuid4(), provider="google", subject="x"))
     with pytest.raises(IntegrityError):
         db.flush()
@@ -138,6 +138,12 @@ def test_login_token_hash_must_be_unique(db):
     db.add(LoginToken(email="a@example.com", token_hash="a" * 64, expires_at=in_one_hour()))
     db.flush()
     db.add(LoginToken(email="b@example.com", token_hash="a" * 64, expires_at=in_one_hour()))
+    with pytest.raises(IntegrityError):
+        db.flush()
+
+
+def test_login_token_email_must_be_lowercase(db):
+    db.add(LoginToken(email="Anna@Example.com", token_hash="e" * 64, expires_at=in_one_hour()))
     with pytest.raises(IntegrityError):
         db.flush()
 

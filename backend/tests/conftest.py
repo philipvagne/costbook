@@ -1,3 +1,5 @@
+import os
+
 import pytest
 from alembic import command
 from alembic.config import Config
@@ -15,7 +17,11 @@ def test_engine():
     """Engine for the separate costbook_test database, migrated with Alembic once per run."""
     url = get_settings().test_database_url
     if url is None:
-        pytest.skip("TEST_DATABASE_URL is not set")
+        message = "TEST_DATABASE_URL is not set, so the database tests cannot run"
+        if os.environ.get("CI") == "true":
+            # In CI a missing database must be a red build, never a quietly green one.
+            pytest.fail(message)
+        pytest.skip(message)
     config = Config("alembic.ini")
     config.set_main_option("sqlalchemy.url", url)
     command.upgrade(config, "head")
