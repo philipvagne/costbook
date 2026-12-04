@@ -153,6 +153,16 @@ The login link carries a one-time secret in its address (`/login/verify?token=..
 
 Also decided while building M1.4: if a changing request is refused with `csrf_failed`, the front end refreshes `/me` and shows a "something changed, try again" message, instead of silently retrying the request (simpler, and nothing is ever sent twice without the person knowing).
 
+## Carry into M2 (do these at the start of M2, before the first real business table)
+
+From the independent review of M1.3 (approved, no must-fix). Each item is done with its test, and the reviewer is run on them.
+
+1. **References between venue tables must stay inside one venue.** Use a composite foreign key `(venue_id, id)` or a `scope.get()` check. Test: try a cross-venue reference and expect it to be refused.
+2. **`venue_id` cannot change** on a `VenueOwned` row (a mapper check). Test: changing it fails.
+3. **`VenueScope.delete`** (checks the venue first), plus tests for `commit`, and for a refused `add` leaving nothing behind (the deferred reviewer item).
+4. **Route-gate test:** fails if any `/venues/{venue_id}/...` route depends directly on `get_db` instead of the gate (inspect the route's dependencies). Add a companion test showing it can fail.
+5. **Note:** the role-enforcement helper is built together with the first role-limited action (M1 has owners only).
+
 ## 6. Steps, in order, each ending with something you can check
 
 | # | Step | You can check |
