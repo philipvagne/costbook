@@ -18,6 +18,7 @@ from app.units import (
     display_price,
     parse_amount,
     parse_pack_size,
+    parse_packs,
     parse_price,
     unit_in_family,
 )
@@ -313,3 +314,45 @@ def test_the_stored_value_does_not_change_when_it_is_displayed_and_read_back():
     cost = cost_per_base_unit(D("312"), 24, D("33"), "cl", "volume")
     again = D(display_price(cost, "volume").exact) / 1000
     assert again == cost  # the exact display string loses nothing
+
+
+# --- Not-a-number values passed directly (not typed) ----------------------------------------
+
+NOT_FINITE = [D("NaN"), D("sNaN"), D("Infinity"), D("-Infinity")]
+
+
+@pytest.mark.parametrize("bad", NOT_FINITE)
+def test_non_finite_decimals_are_refused_as_invalid_amounts_everywhere(bad):
+    with pytest.raises(InvalidAmount):
+        cost_per_base_unit(bad, 1, D("1"), "ml", "volume")
+    with pytest.raises(InvalidAmount):
+        cost_per_base_unit(D("1"), 1, bad, "ml", "volume")
+    with pytest.raises(InvalidAmount):
+        display_price(bad, "volume")
+    with pytest.raises(InvalidAmount):
+        convert(bad, "l", "ml")
+
+
+@pytest.mark.parametrize("text, expected", [("1", 1), (" 24 ", 24), ("10000", 10_000), ("007", 7)])
+def test_typed_pack_counts_are_read(text, expected):
+    assert parse_packs(text) == expected
+
+
+@pytest.mark.parametrize(
+    "text", ["", "0", "10001", "1_0", "1.5", "1,5", "-1", "+1", "1e2", "١٢", "1 0", "٣", None]
+)
+def test_bad_typed_pack_counts_are_refused(text):
+    with pytest.raises(InvalidAmount):
+        parse_packs(text)  # type: ignore[arg-type]
+
+
+def test_odd_types_for_units_and_families_are_refused_not_crashed():
+    for unit in (["l"], None, 5):
+        with pytest.raises(UnitNotInFamily):
+            unit_in_family(unit, "volume")  # type: ignore[arg-type]
+        with pytest.raises(UnitNotInFamily):
+            convert(D("1"), unit, "ml")  # type: ignore[arg-type]
+    with pytest.raises(UnitNotInFamily):
+        display_price(D("1"), "liquid")
+    with pytest.raises(UnitNotInFamily):
+        display_price(D("1"), ["volume"])  # type: ignore[arg-type]

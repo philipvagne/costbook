@@ -95,6 +95,16 @@ def parse_pack_size(text: str) -> Decimal:
     return size
 
 
+def parse_packs(text: str) -> int:
+    """Read a typed pack count: ASCII digits only, whole number from 1 to 10 000."""
+    if not isinstance(text, str):
+        raise InvalidAmount("packs must be text")
+    text = text.strip()
+    if not re.fullmatch(r"[0-9]{1,5}", text, re.ASCII):
+        raise InvalidAmount("packs must be a whole number")
+    return check_packs(int(text))
+
+
 def check_packs(packs: int) -> int:
     """How many packs: a whole number from 1 to 10 000."""
     if isinstance(packs, bool) or not isinstance(packs, int):
@@ -106,8 +116,8 @@ def check_packs(packs: int) -> int:
 
 def unit_in_family(unit: str, family: str) -> Unit:
     """The unit's details, but only if it exists and belongs to the family."""
-    if family not in FAMILIES:
-        raise UnitNotInFamily(f"unknown unit family {family!r}")
+    if not isinstance(unit, str) or not isinstance(family, str) or family not in FAMILIES:
+        raise UnitNotInFamily(f"unknown unit or family {unit!r}, {family!r}")
     found = UNITS.get(unit)
     if found is None or found.family != family:
         raise UnitNotInFamily(f"{unit!r} is not a {family} unit")
@@ -117,7 +127,7 @@ def unit_in_family(unit: str, family: str) -> Unit:
 def convert(quantity: Decimal, from_unit: str, to_unit: str) -> Decimal:
     """Change a quantity to another unit of the same family (exact). Never across families."""
     _require_decimal(quantity)
-    source = UNITS.get(from_unit)
+    source = UNITS.get(from_unit) if isinstance(from_unit, str) else None
     if source is None:
         raise UnitNotInFamily(f"unknown unit {from_unit!r}")
     target = unit_in_family(to_unit, source.family)  # refuses another family
@@ -160,7 +170,9 @@ class DisplayPrice(NamedTuple):
 def display_price(cost_per_base: Decimal, family: str) -> DisplayPrice:
     """A stored cost per base unit, as a price per litre / kilogram / piece."""
     _require_decimal(cost_per_base)
-    unit = DISPLAY_UNIT[family]
+    unit = DISPLAY_UNIT.get(family) if isinstance(family, str) else None
+    if unit is None:
+        raise UnitNotInFamily(f"unknown unit family {family!r}")
     factor = UNITS[unit].to_base
     with localcontext() as context:
         context.prec = 60
@@ -176,6 +188,10 @@ def _plain(value: Decimal) -> str:
 
 
 def _require_decimal(value: object) -> None:
-    """Floats are refused outright: they cannot hold money exactly."""
+    """Floats are refused outright (TypeError): they cannot hold money exactly. A Decimal that
+    is not a finite number (NaN, Infinity) is refused as an InvalidAmount, so it can never
+    turn into an unexpected error further down."""
     if not isinstance(value, Decimal):
         raise TypeError(f"expected a Decimal, got {type(value).__name__}")
+    if not value.is_finite():
+        raise InvalidAmount("not a finite number")

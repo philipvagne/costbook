@@ -16,6 +16,7 @@ from app.units import (
     cost_per_base_unit,
     display_price,
     parse_pack_size,
+    parse_packs,
     parse_price,
 )
 
@@ -28,8 +29,8 @@ def main(args: list[str]) -> int:
     try:
         price = parse_price(price_text)
         size = parse_pack_size(size_text)
-        cost = cost_per_base_unit(price, int(packs_text), size, unit, family)
-    except (InvalidAmount, UnitNotInFamily, ValueError) as problem:
+        cost = cost_per_base_unit(price, parse_packs(packs_text), size, unit, family)
+    except (InvalidAmount, UnitNotInFamily) as problem:
         print(f"Not accepted: {problem}")
         return 1
     shown = display_price(cost, family)
