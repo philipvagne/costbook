@@ -60,7 +60,9 @@ def test_migration_created_the_tables(test_engine):
 
 
 def test_models_and_migrations_agree(test_engine):
-    """`alembic check` fails if the models differ from what the migrations build."""
+    """`alembic check` fails if the tables, columns or indexes in the models differ from what
+    the migrations build. Limit: it does NOT compare CHECK constraints, so those rules are
+    protected only by the behaviour tests below (e.g. test_email_must_be_lowercase)."""
     command.check(alembic_config(str(test_engine.url.render_as_string(hide_password=False))))
 
 
@@ -144,7 +146,7 @@ def test_login_token_hash_must_be_unique(db):
 
 def test_login_token_email_must_be_lowercase(db):
     db.add(LoginToken(email="Anna@Example.com", token_hash="e" * 64, expires_at=in_one_hour()))
-    with pytest.raises(IntegrityError):
+    with pytest.raises(IntegrityError, match="ck_login_tokens_email_lowercase"):
         db.flush()
 
 

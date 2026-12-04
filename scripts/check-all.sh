@@ -8,8 +8,11 @@ cd "$(dirname "$0")/.." || exit 1
 export CI=true
 PY=backend/.venv/Scripts/python
 [ -x "$PY" ] || PY=backend/.venv/bin/python
+SECRETS_HOOK=backend/.venv/Scripts/detect-secrets-hook
+[ -x "$SECRETS_HOOK" ] || SECRETS_HOOK=backend/.venv/bin/detect-secrets-hook
 LOG=$(mktemp)
-trap 'rm -f "$LOG"' EXIT
+TMPDIR_CHECK=$(mktemp -d)
+trap 'rm -rf "$LOG" "$TMPDIR_CHECK"' EXIT
 
 # run <seconds> <command...>: run a command with a time limit and no stdin.
 run() {
@@ -67,12 +70,23 @@ echo "== Front end: lint, types, tests"
   cd frontend || exit 1
   run 120 npm run lint &&
     run 120 npm run typecheck &&
-    run_tests frontend 180 npm test # "npm test" is "vitest run": runs once and exits
+    run_tests frontend 180 npm test && # "npm test" is "vitest run": runs once and exits
+    run 120 npm run build &&
+    # The TypeScript types for the API must match the committed OpenAPI file (CI checks this
+    # too). They are generated into a temporary folder and compared, so nothing is overwritten.
+    run 120 npx openapi-typescript src/api/openapi.json -o "$TMPDIR_CHECK/schema.d.ts" &&
+    {
+      cmp -s "$TMPDIR_CHECK/schema.d.ts" src/api/schema.d.ts ||
+        {
+          echo "FAILED: src/api/schema.d.ts is out of date. Run: npm run gen:api"
+          false
+        }
+    }
 ) || exit 1
 
 echo "== Secrets scan"
 # (This step reads the file list from a pipe, so it calls timeout directly, not run.)
-git ls-files -z | timeout 60 xargs -0 backend/.venv/Scripts/detect-secrets-hook \
+git ls-files -z | timeout 60 xargs -0 "$SECRETS_HOOK" \
   --baseline .secrets.baseline --exclude-files 'package-lock\.json' || exit 1
 
 echo "All checks passed."
