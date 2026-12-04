@@ -1,0 +1,174 @@
+"""The venue-scoping helper, tested against a pretend venue table (tests/probe.py)."""
+
+import uuid
+
+import pytest
+from sqlalchemy import Column, Uuid
+from sqlalchemy.orm import DeclarativeBase
+
+from app.db import Base
+from app.models import Membership, User, Venue
+from app.tenancy import VenueOwned, VenueScope
+from tests.probe import Note
+
+
+@pytest.fixture
+def probe_table(db):
+    """Creates the pretend table for one test (removed again by the test's rollback)."""
+    Note.__table__.create(bind=db.connection())
+    db.commit()
+
+
+def make_venue(db, name) -> Venue:
+    venue = Venue(name=name)
+    db.add(venue)
+    db.flush()
+    return venue
+
+
+@pytest.fixture
+def two_venues(db, probe_table):
+    """Venue A and venue B, each with one note. Both notes are made by direct inserts that
+    bypass the scope, which is how the 'other venue' data gets there."""
+    a, b = make_venue(db, "A"), make_venue(db, "B")
+    note_a = Note(venue_id=a.id, text="note in A")
+    note_b = Note(venue_id=b.id, text="note in B")
+    db.add_all([note_a, note_b])
+    db.flush()
+    return a, b, note_a, note_b
+
+
+def scope_for(db, venue) -> VenueScope:
+    return VenueScope(db, venue, role="owner")
+
+
+# --- Reading ---------------------------------------------------------------------------
+
+
+def test_get_returns_a_row_of_the_same_venue(db, two_venues):
+    a, _, note_a, _ = two_venues
+    assert scope_for(db, a).get(Note, note_a.id).text == "note in A"
+
+
+def test_get_returns_nothing_for_a_row_of_another_venue(db, two_venues):
+    a, b, note_a, note_b = two_venues
+    assert scope_for(db, a).get(Note, note_b.id) is None  # B's note, asked for from A
+    assert scope_for(db, b).get(Note, note_a.id) is None  # and the other way round
+
+
+def test_get_returns_nothing_for_an_unknown_id(db, two_venues):
+    a, *_ = two_venues
+    assert scope_for(db, a).get(Note, uuid.uuid4()) is None
+
+
+def test_list_only_shows_the_venues_own_rows(db, two_venues):
+    a, b, *_ = two_venues
+    assert [n.text for n in scope_for(db, a).list(Note)] == ["note in A"]
+    assert [n.text for n in scope_for(db, b).list(Note)] == ["note in B"]
+
+
+def test_list_with_extra_conditions_is_still_limited_to_the_venue(db, two_venues):
+    """A condition that matches the other venue's row must not let it through."""
+    a, *_ = two_venues
+    assert scope_for(db, a).list(Note, Note.text == "note in B") == []
+    assert [n.text for n in scope_for(db, a).list(Note, Note.text.like("note%"))] == ["note in A"]
+
+
+def test_list_can_be_ordered(db, two_venues):
+    a, *_ = two_venues
+    scope = scope_for(db, a)
+    for text in ["b", "a", "c"]:
+        scope.add(Note(text=text))
+    db.flush()
+    ordered = scope.list(Note, Note.text.in_(["a", "b", "c"]), order_by=Note.text)
+    assert [n.text for n in ordered] == ["a", "b", "c"]
+
+
+# --- Writing ---------------------------------------------------------------------------
+
+
+def test_add_puts_the_row_in_the_scopes_venue(db, two_venues):
+    a, b, *_ = two_venues
+    note = Note(text="new")  # no venue given
+    scope_for(db, a).add(note)
+    db.flush()
+    assert note.venue_id == a.id
+    assert "new" in [n.text for n in scope_for(db, a).list(Note)]
+    assert "new" not in [n.text for n in scope_for(db, b).list(Note)]
+
+
+def test_add_accepts_a_row_that_already_names_the_same_venue(db, two_venues):
+    a, *_ = two_venues
+    scope_for(db, a).add(Note(venue_id=a.id, text="same venue"))
+    db.flush()
+
+
+def test_add_refuses_a_row_that_names_another_venue(db, two_venues):
+    a, b, *_ = two_venues
+    with pytest.raises(ValueError, match="another venue"):
+        scope_for(db, a).add(Note(venue_id=b.id, text="smuggled"))
+    db.flush()
+    assert "smuggled" not in [n.text for n in scope_for(db, b).list(Note)]
+
+
+# --- Only venue tables are accepted ----------------------------------------------------
+
+
+def test_the_scope_refuses_tables_that_are_not_venue_data(db, two_venues):
+    a, *_ = two_venues
+    scope = scope_for(db, a)
+    with pytest.raises(TypeError, match="not a venue table"):
+        scope.get(User, uuid.uuid4())
+    with pytest.raises(TypeError, match="not a venue table"):
+        scope.list(Venue)
+    with pytest.raises(TypeError, match="not a venue table"):
+        scope.add(User(email="x@example.com"))
+    with pytest.raises(TypeError, match="not a venue table"):
+        scope.list("ingredients")
+
+
+def test_the_scope_knows_its_venue_and_role(db, two_venues):
+    a, *_ = two_venues
+    scope = VenueScope(db, a, role="owner")
+    assert scope.venue_id == a.id
+    assert scope.role == "owner"
+
+
+# --- Guard: every table with a venue_id must be a VenueOwned table ----------------------
+
+# memberships has a venue_id, but it is the table that DECIDES who may enter a venue, so it
+# is looked up by the gate and must not be fetched through a scope.
+NOT_VENUE_DATA = {Membership}
+
+
+def tables_with_venue_id_that_are_not_venue_owned(base) -> list[str]:
+    """Names of tables that have a venue_id column but would escape the scoping helper."""
+    return sorted(
+        mapper.class_.__name__
+        for mapper in base.registry.mappers
+        if "venue_id" in mapper.columns
+        and not issubclass(mapper.class_, VenueOwned)
+        and mapper.class_ not in NOT_VENUE_DATA
+    )
+
+
+def test_every_app_table_with_a_venue_id_is_a_venue_owned_table():
+    assert tables_with_venue_id_that_are_not_venue_owned(Base) == []
+
+
+def test_the_guard_does_notice_a_table_that_forgot_the_marker():
+    """Proves the guard above can fail (otherwise it could pass while checking nothing)."""
+
+    class OtherBase(DeclarativeBase):  # separate, so the app's own tables are not touched
+        pass
+
+    class Forgetful(OtherBase):  # has a venue_id, but forgot to inherit VenueOwned
+        __tablename__ = "forgetful"
+        id = Column(Uuid, primary_key=True)
+        venue_id = Column(Uuid)
+
+    class Careful(VenueOwned, OtherBase):
+        __tablename__ = "careful"
+        id = Column(Uuid, primary_key=True)
+
+    assert tables_with_venue_id_that_are_not_venue_owned(OtherBase) == ["Forgetful"]

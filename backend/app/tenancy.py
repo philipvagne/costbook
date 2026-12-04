@@ -1,0 +1,80 @@
+"""One venue must never see another venue's data. This file is where that is enforced.
+
+Two pieces work together:
+- `VenueOwned`: a marker that every business table (ingredients, products, ...) inherits.
+  It gives the table a `venue_id` column.
+- `VenueScope`: the only way venue routes read and write those tables. Every query it makes
+  is limited to one venue, so a route cannot forget the "WHERE venue_id = ..." part.
+
+Who may enter a venue at all is decided before this, by the gate in app/api/venue_gate.py.
+"""
+
+import uuid
+from typing import TYPE_CHECKING, Any
+
+from sqlalchemy import ForeignKey, select
+from sqlalchemy.orm import Mapped, Session, mapped_column
+
+if TYPE_CHECKING:  # only for the type hints; importing models here would be circular
+    from app.models import Venue
+
+
+class VenueOwned:
+    """Put this in front of the base class of every table that belongs to one venue:
+
+        class Ingredient(VenueOwned, Base): ...
+
+    Never use it for `venues` itself or for tables that decide who has access (memberships).
+    """
+
+    venue_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("venues.id", ondelete="CASCADE"), index=True
+    )
+
+
+class VenueScope:
+    """Reads and writes limited to one venue. Routes get this instead of the raw database
+    session, so there is no way to fetch another venue's row by id by accident."""
+
+    def __init__(self, db: Session, venue: "Venue", role: str) -> None:
+        self._db = db
+        self.venue = venue  # the venue itself
+        self.role = role  # the signed-in user's role in it
+
+    @property
+    def venue_id(self) -> uuid.UUID:
+        return self.venue.id
+
+    def get(self, model: type[VenueOwned], id: uuid.UUID) -> Any | None:
+        """The row with this id, but only if it belongs to this venue. Otherwise None, which
+        routes turn into a 404, exactly as for an id that does not exist."""
+        _require_venue_owned(model)
+        return self._db.scalars(
+            select(model).where(model.id == id, model.venue_id == self.venue_id)  # type: ignore[attr-defined]
+        ).first()
+
+    def list(self, model: type[VenueOwned], *conditions: Any, order_by: Any = None) -> list[Any]:
+        """All rows of this venue, optionally narrowed with extra conditions."""
+        _require_venue_owned(model)
+        statement = select(model).where(model.venue_id == self.venue_id, *conditions)
+        if order_by is not None:
+            statement = statement.order_by(order_by)
+        return list(self._db.scalars(statement))
+
+    def add(self, row: VenueOwned) -> None:
+        """Save a new row into this venue. The venue is set here, not by the caller."""
+        _require_venue_owned(type(row))
+        if row.venue_id is not None and row.venue_id != self.venue_id:
+            raise ValueError("This row belongs to another venue")
+        row.venue_id = self.venue_id
+        self._db.add(row)
+
+    def commit(self) -> None:
+        self._db.commit()
+
+
+def _require_venue_owned(model: type) -> None:
+    """Refuse tables that are not venue data (users, venues, ...): the scope has nothing
+    sensible to say about them, and silently returning rows would hide a mistake."""
+    if not (isinstance(model, type) and issubclass(model, VenueOwned)):
+        raise TypeError(f"{model!r} is not a venue table (it does not inherit VenueOwned)")

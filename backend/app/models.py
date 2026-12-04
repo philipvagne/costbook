@@ -119,7 +119,8 @@ class Venue(Base):
 
 # The roles the app accepts. Only "owner" for now. The database column is plain text, so
 # adding a role later means adding it here, with no migration.
-ALLOWED_ROLES = ("owner",)
+ROLE_OWNER = "owner"
+ALLOWED_ROLES = (ROLE_OWNER,)
 
 
 class Membership(Base):
