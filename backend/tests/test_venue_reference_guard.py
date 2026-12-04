@@ -37,6 +37,11 @@ def venue_references_with_problems(base) -> list[str]:
             )
             if not exactly_the_composite_key:
                 problems.append(f"{name} -> {constraint.referred_table.name}")
+            # A NULL in any column of a composite key switches the check off for that row
+            # (PostgreSQL's default), so a venue table could point at nothing-in-particular.
+            for fk in constraint.elements:
+                if fk.parent.nullable:
+                    problems.append(f"{name}.{fk.parent.name} must be NOT NULL")
     return problems
 
 
@@ -47,7 +52,9 @@ def test_every_reference_between_real_venue_tables_is_composite():
 # --- Proof that the guard can fail ---------------------------------------------------------
 
 
-def make_base_with_child(child_fk: ForeignKeyConstraint | None, plain_fk: bool):
+def make_base_with_child(
+    child_fk: ForeignKeyConstraint | None, plain_fk: bool, nullable: bool = False
+):
     """A tiny pretend schema: Parent and Child, both VenueOwned, with the given foreign key."""
 
     class PretendBase(DeclarativeBase):
@@ -64,7 +71,7 @@ def make_base_with_child(child_fk: ForeignKeyConstraint | None, plain_fk: bool):
         __table_args__ = (child_fk,) if child_fk is not None else ()
         id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
         parent_id: Mapped[uuid.UUID] = mapped_column(
-            *([ForeignKey("parent.id")] if plain_fk else [])
+            *([ForeignKey("parent.id")] if plain_fk else []), nullable=nullable
         )
 
     return PretendBase
@@ -86,6 +93,12 @@ def test_the_guard_catches_a_key_that_mentions_venue_id_but_not_as_a_pair():
     odd = ForeignKeyConstraint(["parent_id", "id"], ["parent.id", "parent.venue_id"])
     base = make_base_with_child(odd, plain_fk=False)
     assert venue_references_with_problems(base) == ["child -> parent"]
+
+
+def test_the_guard_catches_a_reference_column_that_can_be_null():
+    good_shape = ForeignKeyConstraint(["venue_id", "parent_id"], ["parent.venue_id", "parent.id"])
+    base = make_base_with_child(good_shape, plain_fk=False, nullable=True)
+    assert venue_references_with_problems(base) == ["child.parent_id must be NOT NULL"]
 
 
 def test_the_guard_accepts_the_right_composite_key():
