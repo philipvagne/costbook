@@ -5,6 +5,7 @@ import { defineConfig } from 'vitest/config'
 export default defineConfig({
   plugins: [react()],
   server: {
+    headers: { 'Referrer-Policy': 'no-referrer' },
     // In development, the browser talks only to Vite (port 5173). Anything starting with /api
     // is forwarded to the Python API, so the browser sees one site and needs no CORS setup.
     proxy: { '/api': 'http://localhost:8000' },

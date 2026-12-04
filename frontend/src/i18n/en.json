@@ -13,5 +13,46 @@
     "databaseDown": "The database is not responding right now.",
     "error": "We can't reach the server right now. Check that it is running and try again.",
     "retry": "Try again"
+  },
+  "auth": {
+    "loading": "Checking your sign-in …",
+    "signOut": "Sign out"
+  },
+  "login": {
+    "title": "Sign in",
+    "intro": "Enter your email address and we will send you a link that signs you in. You do not need a password.",
+    "emailLabel": "Email address",
+    "send": "Send sign-in link",
+    "sending": "Sending …",
+    "sentTitle": "Check your email",
+    "sentText": "If {{email}} can sign in, we have sent a link there. It works for 15 minutes and only once.",
+    "useOtherEmail": "Use another address"
+  },
+  "verify": {
+    "title": "Sign in",
+    "text": "Press the button to sign in.",
+    "signIn": "Sign in",
+    "signingIn": "Signing in …",
+    "askAgain": "Ask for a new link"
+  },
+  "home": {
+    "welcome": "Welcome!",
+    "noVenues": "You have no places yet. Here you will be able to add your café, bar or bakery."
+  },
+  "notFound": {
+    "title": "Page not found",
+    "text": "We cannot find this page.",
+    "home": "Go to the start page"
+  },
+  "errors": {
+    "invalid_email": "That does not look like an email address. Check it and try again.",
+    "invalid_request": "Something in the form is not right. Check it and try again.",
+    "invalid_login_link": "This link no longer works. It may have been used already or it has expired. Ask for a new one.",
+    "origin_not_allowed": "The request came from an unknown site and was stopped.",
+    "not_signed_in": "You are not signed in.",
+    "csrf_failed": "Something changed in your sign-in. Please try again.",
+    "not_found": "We cannot find what you are looking for.",
+    "network": "We cannot reach the server right now. Check your connection and try again.",
+    "unknown": "Something went wrong. Please try again in a moment."
   }
 }

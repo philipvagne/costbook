@@ -13,5 +13,46 @@
     "databaseDown": "Databasen svarar inte just nu.",
     "error": "Vi kan inte nå servern just nu. Kontrollera att den är igång och försök igen.",
     "retry": "Försök igen"
+  },
+  "auth": {
+    "loading": "Kontrollerar inloggning …",
+    "signOut": "Logga ut"
+  },
+  "login": {
+    "title": "Logga in",
+    "intro": "Skriv in din e-postadress, så skickar vi en länk som loggar in dig. Du behöver inget lösenord.",
+    "emailLabel": "E-postadress",
+    "send": "Skicka inloggningslänk",
+    "sending": "Skickar …",
+    "sentTitle": "Kolla din e-post",
+    "sentText": "Om {{email}} kan logga in har vi skickat en länk dit. Den fungerar i 15 minuter och bara en gång.",
+    "useOtherEmail": "Använd en annan adress"
+  },
+  "verify": {
+    "title": "Logga in",
+    "text": "Tryck på knappen för att logga in.",
+    "signIn": "Logga in",
+    "signingIn": "Loggar in …",
+    "askAgain": "Be om en ny länk"
+  },
+  "home": {
+    "welcome": "Välkommen!",
+    "noVenues": "Du har inga ställen ännu. Här kommer du kunna lägga till ditt café, din bar eller ditt bageri."
+  },
+  "notFound": {
+    "title": "Sidan finns inte",
+    "text": "Vi hittar inte den här sidan.",
+    "home": "Till startsidan"
+  },
+  "errors": {
+    "invalid_email": "Det där ser inte ut som en e-postadress. Kontrollera den och försök igen.",
+    "invalid_request": "Något i formuläret stämmer inte. Kontrollera och försök igen.",
+    "invalid_login_link": "Länken fungerar inte längre. Den kan ha använts redan eller gått ut. Be om en ny.",
+    "origin_not_allowed": "Begäran kom från en okänd sida och stoppades.",
+    "not_signed_in": "Du är inte inloggad.",
+    "csrf_failed": "Något har ändrats i din inloggning. Försök igen.",
+    "not_found": "Vi hittar inte det du letar efter.",
+    "network": "Vi kan inte nå servern just nu. Kontrollera anslutningen och försök igen.",
+    "unknown": "Något gick fel. Försök igen om en stund."
   }
 }

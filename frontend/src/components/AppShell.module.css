@@ -1,5 +1,3 @@
-/* CSS Modules: the class name "page" below is made unique to this file automatically,
-   so it can never clash with a "page" class in another component. */
 .page {
   max-width: 40rem;
   margin: 0 auto;
@@ -10,5 +8,18 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.header h1 a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
   gap: var(--space-3);
 }
