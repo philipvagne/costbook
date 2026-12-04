@@ -12,7 +12,7 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, validates
 
 from app.db import Base
 
@@ -117,6 +117,11 @@ class Venue(Base):
     created_at: Mapped[datetime] = created_at_column()
 
 
+# The roles the app accepts. Only "owner" for now. The database column is plain text, so
+# adding a role later means adding it here, with no migration.
+ALLOWED_ROLES = ("owner",)
+
+
 class Membership(Base):
     """Who may use which venue, and in what role. A user can have several, and so can a venue."""
 
@@ -133,3 +138,10 @@ class Membership(Base):
     # Plain text on purpose, so new roles need no migration. Only "owner" is used in M1.
     role: Mapped[str]
     created_at: Mapped[datetime] = created_at_column()
+
+    @validates("role")
+    def _check_role(self, key: str, role: str) -> str:
+        """Runs whenever a role is set on a Membership, wherever in the app that happens."""
+        if role not in ALLOWED_ROLES:
+            raise ValueError(f"Unknown role {role!r}. Allowed: {', '.join(ALLOWED_ROLES)}")
+        return role

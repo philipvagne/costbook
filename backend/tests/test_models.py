@@ -199,10 +199,22 @@ def test_users_and_venues_can_be_many_to_many(db):
     assert set(anna_venues) == {bar.id, cafe.id}
 
 
-def test_role_is_plain_text_so_new_roles_need_no_migration(db):
+def test_the_app_only_accepts_known_roles():
+    """Checked in the application, wherever a Membership is made (only "owner" for now)."""
+    Membership(user_id=uuid.uuid4(), venue_id=uuid.uuid4(), role="owner")  # fine
+    with pytest.raises(ValueError, match="Unknown role"):
+        Membership(user_id=uuid.uuid4(), venue_id=uuid.uuid4(), role="manager")
+    membership = Membership(user_id=uuid.uuid4(), venue_id=uuid.uuid4(), role="owner")
+    with pytest.raises(ValueError, match="Unknown role"):
+        membership.role = "OWNER"  # also when changed later; case matters
+
+
+def test_the_database_column_is_plain_text_so_new_roles_need_no_migration(db):
     user, venue = make_user(db), make_venue(db)
-    db.add(Membership(user_id=user.id, venue_id=venue.id, role="a-role-invented-later"))
-    db.flush()
+    db.execute(
+        text("INSERT INTO memberships (user_id, venue_id, role) VALUES (:u, :v, 'future-role')"),
+        {"u": user.id, "v": venue.id},
+    )
 
 
 # --- Deleting ------------------------------------------------------------------------------
