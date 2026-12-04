@@ -10,7 +10,7 @@ The rules (CLAUDE.md, docs/M2_PLAN.md section 3):
 """
 
 import re
-from decimal import ROUND_HALF_UP, Decimal, localcontext
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation, localcontext
 from typing import NamedTuple
 
 FAMILIES = ("volume", "weight", "count")
@@ -150,10 +150,17 @@ def cost_per_base_unit(
     factor = unit_in_family(unit, family).to_base
     if price <= 0 or price > MAX_PRICE or pack_size <= 0 or pack_size > MAX_PACK_SIZE:
         raise InvalidAmount("price or pack size out of range")
+    # The same 4-decimal limit as typed amounts (and as the database columns), also for a
+    # Decimal handed in directly: 1E-50 is above zero but is not a usable pack size.
+    if _decimals(price) > MAX_DECIMALS or _decimals(pack_size) > MAX_DECIMALS:
+        raise InvalidAmount(f"more than {MAX_DECIMALS} decimals")
     check_packs(packs)
-    with localcontext() as context:
-        context.prec = 60  # plenty: nothing is lost before the single rounding below
-        cost = (price / (packs * pack_size * factor)).quantize(COST_DECIMALS, ROUND_HALF_UP)
+    try:
+        with localcontext() as context:
+            context.prec = 60  # plenty: nothing is lost before the single rounding below
+            cost = (price / (packs * pack_size * factor)).quantize(COST_DECIMALS, ROUND_HALF_UP)
+    except InvalidOperation:  # belt and braces: whatever the maths cannot do is our error
+        raise InvalidAmount("the cost per unit cannot be calculated") from None
     if cost < MIN_COST:
         raise InvalidAmount("the cost per unit would be zero")
     if cost > MAX_COST:
@@ -170,6 +177,8 @@ class DisplayPrice(NamedTuple):
 def display_price(cost_per_base: Decimal, family: str) -> DisplayPrice:
     """A stored cost per base unit, as a price per litre / kilogram / piece."""
     _require_decimal(cost_per_base)
+    if cost_per_base <= 0 or cost_per_base > MAX_COST:
+        raise InvalidAmount("a stored cost is above zero and at most the maximum")
     unit = DISPLAY_UNIT.get(family) if isinstance(family, str) else None
     if unit is None:
         raise UnitNotInFamily(f"unknown unit family {family!r}")
@@ -179,6 +188,13 @@ def display_price(cost_per_base: Decimal, family: str) -> DisplayPrice:
         exact = cost_per_base * factor
         rounded = exact.quantize(Decimal("0.01"), ROUND_HALF_UP)
     return DisplayPrice(unit, _plain(exact.normalize()), _plain(rounded))
+
+
+def _decimals(value: Decimal) -> int:
+    """How many decimals a (finite) Decimal has. 12.50 has 1 (trailing zeros do not count),
+    1E-50 has 50, 1E+5 has 0."""
+    exponent = value.normalize().as_tuple().exponent
+    return max(0, -exponent)  # type: ignore[operator]
 
 
 def _plain(value: Decimal) -> str:

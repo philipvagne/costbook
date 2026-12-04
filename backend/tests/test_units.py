@@ -356,3 +356,29 @@ def test_odd_types_for_units_and_families_are_refused_not_crashed():
         display_price(D("1"), "liquid")
     with pytest.raises(UnitNotInFamily):
         display_price(D("1"), ["volume"])  # type: ignore[arg-type]
+
+
+# --- Tiny and huge Decimals handed in directly -------------------------------------------------
+
+
+@pytest.mark.parametrize("tiny", [D("1E-50"), D("0.00001"), D("1E-9999")])
+def test_a_price_or_pack_size_with_too_many_decimals_is_refused_not_crashed(tiny):
+    with pytest.raises(InvalidAmount):
+        cost_per_base_unit(D("10"), 1, tiny, "g", "weight")
+    with pytest.raises(InvalidAmount):
+        cost_per_base_unit(tiny, 1, D("10"), "g", "weight")
+
+
+def test_trailing_zeros_do_not_count_as_decimals():
+    # 12.500000 is the same number as 12.5; it is fine
+    assert cost_per_base_unit(D("12.500000"), 1, D("1.000000"), "kg", "weight") == D("0.0125000000")
+
+
+@pytest.mark.parametrize("bad", [D("0"), D("-0"), D("-1"), D("1E+9999"), D("10000000000")])
+def test_display_refuses_a_cost_that_could_never_have_been_stored(bad):
+    with pytest.raises(InvalidAmount):
+        display_price(bad, "weight")
+
+
+def test_typed_pack_counts_with_white_space_around_are_trimmed():
+    assert parse_packs("5" + chr(10)) == 5 and parse_packs(" 5 ") == 5
