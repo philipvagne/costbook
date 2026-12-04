@@ -15,6 +15,16 @@ node_modules/
 dist/
 coverage/
 
+# Cookie files saved by curl during hand checks. Use /tmp/ for these, never the repo folder;
+# these patterns are only a safety net.
+cookies*.txt
+*.cookies
+*.cookiejar
+cookies.txt
+jar.txt
+anna.txt
+bo.txt
+
 # Editors and OS
 .idea/
 .vscode/

@@ -15,7 +15,8 @@ from app.security import hash_token, new_token
 LOGIN_LINK_LIFETIME = timedelta(minutes=15)
 SESSION_LIFETIME = timedelta(days=30)  # fixed: counted from login, not renewed
 MAX_LINKS_PER_EMAIL_PER_HOUR = 5
-MAX_LINKS_PER_HOUR = 100  # all emails together, against someone mass-mailing from our server
+# There is deliberately no limit for all emails together: one script could use it up and lock
+# everybody out. The real protection is a per-IP limit at the proxy (M7), see decisions/0009.
 
 
 class InvalidLoginLink(Exception):
@@ -36,11 +37,14 @@ def request_login_link(
     Returns False (and sends nothing) if a rate limit is hit. The caller answers the same
     way either way, so nobody can use this to learn anything.
     """
+    # Check, then insert: this is NOT atomic. Several requests for the same address arriving at
+    # the very same moment can all pass the check, so the limit can be overshot by a few. That
+    # is accepted: the limit exists to stop mail-bombing, not to be exact.
     since = now - timedelta(hours=1)
-    recent = LoginToken.created_at > since
-    for_this_email = db.scalar(select(func.count()).where(LoginToken.email == email, recent))
-    for_everyone = db.scalar(select(func.count()).where(recent))
-    if for_this_email >= MAX_LINKS_PER_EMAIL_PER_HOUR or for_everyone >= MAX_LINKS_PER_HOUR:
+    recent_for_this_email = db.scalar(
+        select(func.count()).where(LoginToken.email == email, LoginToken.created_at > since)
+    )
+    if recent_for_this_email >= MAX_LINKS_PER_EMAIL_PER_HOUR:
         return False
 
     token = new_token()

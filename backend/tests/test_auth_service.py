@@ -68,10 +68,10 @@ def test_the_limit_lifts_after_an_hour(db, outbox):
     assert ask_for_link(db, outbox, now=NOW + timedelta(hours=1, minutes=1))
 
 
-def test_there_is_also_a_limit_for_all_emails_together(db, outbox, monkeypatch):
-    monkeypatch.setattr(auth_service, "MAX_LINKS_PER_HOUR", 3)
-    results = [ask_for_link(db, outbox, f"user{i}@example.com") for i in range(5)]
-    assert results == [True, True, True, False, False]
+def test_many_different_addresses_are_never_blocked_by_each_other(db, outbox):
+    """No global limit: one script must not be able to lock everybody else out."""
+    results = [ask_for_link(db, outbox, f"user{i}@example.com") for i in range(150)]
+    assert all(results)
 
 
 # --- Using a link ----------------------------------------------------------------------
