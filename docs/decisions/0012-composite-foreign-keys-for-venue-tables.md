@@ -1,0 +1,15 @@
+# 0012: Composite foreign keys between venue tables, and a venue that never changes
+
+**Context:** Decision 0010 makes every route read and write one venue's rows through `VenueScope`. That protects *queries*. It does not protect *references*: a price row could name an ingredient from another venue, if code forgot to check. From M2 on, tables reference each other (`ingredient_prices` to `ingredients`, later products to ingredients), so the gap becomes real. An independent review of M1.3 raised it.
+
+**Choice (developer approved, 2026-12-04):**
+1. **Composite foreign keys.** A table that references another venue table points at `(venue_id, id)` of it, using its **own** `venue_id`, and the referenced table has a unique constraint on `(venue_id, id)`. The **database** then refuses a row in venue A that points to venue B's row, whatever the code does.
+2. **A guard test** walks all tables: every foreign key from one `VenueOwned` table to another must point at the other table's `(venue_id, id)` and its referencing columns must include `venue_id`. A plain foreign key, or one that merely happens to include `venue_id`, fails. A companion test shows the guard can fail.
+3. **`venue_id` cannot change** on a saved row (checked before the change reaches the database). Moving a row between venues is never a normal operation.
+4. **`VenueScope.delete`** exists and checks the venue first, like `get` and `add`.
+
+**Why:** "remember to check in code" fails the same way "remember the WHERE" did (decision 0010). A database constraint cannot be forgotten, and the guard catches a new table that tries.
+
+**Trade-offs:** every venue table that is referenced needs an extra unique constraint, and every referencing table writes `venue_id` into its foreign key. A beginner meets an unusual pattern, so the guard's failure message explains it. The id of a row is still globally unique (it is a UUID); the composite key is about *which venue the reference lives in*.
+
+**Not done (still a candidate for M7):** PostgreSQL row-level security as a second layer, see `0006`.

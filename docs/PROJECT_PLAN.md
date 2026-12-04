@@ -140,7 +140,7 @@ How it behaves:
 - **The browser never holds login tokens in JavaScript-readable storage.** The API sets an HttpOnly, Secure, SameSite session cookie after login, and the Google redirect flow is handled by the API. State-changing requests also need a CSRF token header.
 
 ### Data model (sketch)
-`venues`, `users`, `login_identities` (google / email link per user), `login_tokens`, `ingredients` (unit family, base unit), `ingredient_prices` (history: cost per base unit, source line, date), `invoices`, `invoice_lines`, `match_memory` (invoice text → ingredient), `products` (name, portions, moms rate, optional menu price), `product_ingredients` (amount + unit), `import_batches` (what was uploaded and what the user accepted, for accuracy tracking). **Every table except users, identities and tokens carries `venue_id`.**
+`venues`, `users`, `login_identities` (google / email link per user), `login_tokens`, `ingredients` (unit family, base unit, `name_key`, `archived_at`), `ingredient_prices` (history: what was typed (price, packs, pack size, unit), cost per base unit, `effective_on`, `source` (manual now, invoice line from M3), `created_by`, soft `deleted_at`), `invoices`, `invoice_lines`, `match_memory` (invoice text → ingredient), `products` (name, portions, moms rate, optional menu price), `product_ingredients` (amount + unit), `import_batches` (what was uploaded and what the user accepted, for accuracy tracking). **Every table except users, identities and tokens carries `venue_id`.**
 
 ### Invoice flow
 upload → validate type/size → extract (AI, structured output) → review screen (user fixes/matches/skips) → confirm → new `ingredient_prices` rows → product costs recompute.
@@ -186,12 +186,17 @@ Each milestone includes **both** the API and the screens, with Swedish and Engli
 - Do not log query strings on `/login/verify` (the login token is in the address). Check the proxy's access log format too.
 - Send login emails in the background and handle send failures (retry or a friendly "try again" message), so a slow or failing email service neither blocks the request nor changes the answer.
 - Send `Referrer-Policy: no-referrer` as a real header from the proxy as well (M1.4 only uses a meta tag and the dev-server header).
+- Abuse limits: a per-venue cap on ingredients (and on venues per person, and later on products and prices), so one account cannot fill the database.
 - Consider PostgreSQL row-level security as a second tenant-isolation layer (decisions/0006).
 - Production settings: `APP_ENV=production`, `COOKIE_SECURE=true`, a real email sender (decisions/0008).
 
 ### M6: friendly failures
 
 A database error during Google sign-in (inside the callback) must end on a friendly login page, not on raw JSON. Today only Google-side failures are caught (see `google_callback` in `app/api/auth.py`). Check the other redirect-style routes too.
+
+### M6: calculate-only price preview
+
+A small API endpoint that only calculates (no saving), so the price form can show "= 39.39 kr per litre" while typing without any money maths in the front end. Left out of M2 on purpose.
 
 ### M6: UI wording to review
 
