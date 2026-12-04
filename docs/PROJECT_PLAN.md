@@ -180,6 +180,7 @@ Each milestone includes **both** the API and the screens, with Swedish and Engli
 | M8 | Portfolio write-up | README with screenshots, decision log, architecture diagram, what you would do next |
 
 ### M7 checklist (collected as we go)
+- Hardening candidate: show which email a login link signs in as, before the Sign in button (needs a back end endpoint that reads a token without using it). Decided 2026-12-04 to leave out until before real customers.
 - Per-IP rate limit for login-link requests at the reverse proxy (replaces the removed global limit), plus a cap on venues per person (decisions/0009, M1_PLAN risks).
 - Do not log query strings on `/login/verify` (the login token is in the address). Check the proxy's access log format too.
 - Send login emails in the background and handle send failures (retry or a friendly "try again" message), so a slow or failing email service neither blocks the request nor changes the answer.

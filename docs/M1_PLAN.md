@@ -149,7 +149,7 @@ How it fits together (React explained as before):
 The login link carries a one-time secret in its address (`/login/verify?token=...`). Addresses end up in browser history, in the address bar, and in the `Referer` header of any request the page makes. So the verify page:
 - **reads the token once and removes it from the address** (the address becomes `/login/verify`) and keeps it only in memory until the person presses "Sign in";
 - is served with **`Referrer-Policy: no-referrer`**, so no other site or service is ever told the address the visitor came from (done with a `<meta name="referrer">` tag in `index.html`, plus the same header from the Vite dev server);
-- **to consider (not built, needs your decision):** showing *which email address* the link will sign in as, before the "Sign in" button, so a person who opens a forwarded link notices. It needs one extra back end endpoint that looks a token up without using it, so it is a design change: say if you want it.
+- **decided 2026-12-04: not built now.** Showing *which email address* the link will sign in as, before the "Sign in" button, so a person who opens a forwarded link notices. It needs one extra back end endpoint that looks a token up without using it. Kept as a **hardening candidate for before real customers** (M7 checklist).
 
 Also decided while building M1.4: if a changing request is refused with `csrf_failed`, the front end refreshes `/me` and shows a "something changed, try again" message, instead of silently retrying the request (simpler, and nothing is ever sent twice without the person knowing).
 
