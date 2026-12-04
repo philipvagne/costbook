@@ -8,7 +8,6 @@ The real round trip to Google can only be tried by hand (docs/M1_PLAN.md, sectio
 from collections.abc import Mapping
 from typing import Any, NamedTuple, Protocol
 
-from authlib.integrations.base_client import OAuthError
 from authlib.integrations.starlette_client import OAuth
 from starlette.middleware.sessions import SessionMiddleware
 from starlette.requests import Request
@@ -97,8 +96,10 @@ class AuthlibGoogleLogin:
             # Checks state, trades the code for tokens (with the PKCE verifier), then checks
             # the ID token: signature, issuer, audience, expiry and nonce.
             token = await self.client.authorize_access_token(request)
-        except OAuthError as problem:
-            raise GoogleLoginFailed(str(problem)) from problem
+        except Exception as problem:  # noqa: BLE001 - any failure at all means "not signed in"
+            # Wrong state, a bad ID token, Google unreachable or down: all the same to the person.
+            # Only the kind of error is kept; its text could contain tokens, so it is never kept.
+            raise GoogleLoginFailed(type(problem).__name__) from None
         return check_claims(token.get("userinfo"), self.client_id)
 
 
@@ -123,7 +124,7 @@ class RedirectCookieOnGoogleRoutes:
         )
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] == "http" and scope["path"].startswith(GOOGLE_PATH):
+        if scope["type"] == "http" and (scope["path"] + "/").startswith(GOOGLE_PATH + "/"):
             await self.with_cookie(scope, receive, send)
         else:
             await self.app(scope, receive, send)

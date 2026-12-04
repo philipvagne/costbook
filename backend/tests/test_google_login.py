@@ -131,6 +131,32 @@ def test_authlib_refuses_a_token_signed_with_another_key():
         parse(make_id_token(key=OTHER_KEY))
 
 
+def test_a_network_failure_at_google_becomes_a_normal_failed_login():
+    from app.google_login import AuthlibGoogleLogin
+
+    class Unreachable:
+        async def authorize_access_token(self, request):
+            raise ConnectionError("secret-looking text that must never be kept")
+
+    google = AuthlibGoogleLogin(CLIENT_ID, "secret")  # pragma: allowlist secret
+    google.client = Unreachable()
+    with pytest.raises(GoogleLoginFailed) as caught:
+        asyncio.run(google.finish(None))
+    assert "secret-looking" not in str(caught.value)
+
+
+def test_a_google_outage_during_the_callback_ends_on_the_login_page(client, db):
+    class Down:
+        async def start(self, request, redirect_uri): ...
+
+        async def finish(self, request):
+            raise GoogleLoginFailed("ConnectError")
+
+    use_google(Down())
+    assert callback(client).headers["location"].endswith("error=google_failed")
+    assert count(db, User) == 0
+
+
 # --- The routes, with a fake Google ------------------------------------------------------
 
 

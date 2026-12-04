@@ -19,4 +19,4 @@
 
 **Trade-off:** one more package, one more secret and a second cookie to explain, in exchange for not writing our own state-checking code. (Option B, our own `login_states` table, would have removed all three but added about 60 lines of our own security code.)
 
-**Known limits:** the callback does a few short database calls inside an async route, which briefly blocks the server's event loop; fine at this size, revisit if it ever matters. A Google account whose email changes keeps its account (matched by `sub`), and the stored email is not updated.
+**Known limits:** the callback does a few short database calls inside an async route, which briefly blocks the server's event loop; fine at this size, revisit if it ever matters. A Google account whose email changes keeps its account (matched by `sub`), and the stored email is not updated. Merging by email relies on Google's `email_verified`: safe for normal Gmail and Workspace accounts, with one residual risk, a Workspace address that is recycled to a new person.
