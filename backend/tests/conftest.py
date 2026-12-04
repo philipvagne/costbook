@@ -4,7 +4,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session
 
 from app.api.auth import get_email_sender
@@ -30,6 +30,37 @@ def test_engine():
     engine = create_engine(url)
     yield engine
     engine.dispose()
+
+
+@pytest.fixture(scope="session")
+def _guard_engine():
+    url = get_settings().test_database_url
+    if url is None:
+        yield None
+        return
+    engine = create_engine(url)
+    yield engine
+    engine.dispose()
+
+
+@pytest.fixture(autouse=True)
+def no_rows_left_behind(_guard_engine):
+    """After EVERY test the test database must hold no users, venues, sessions or login
+    tokens: tests roll back. A test that reaches the real database (e.g. by not overriding
+    get_db) commits rows that break later tests (a duplicate email) and, on a developer
+    machine, pollute the development database. Checked after each test, not once at the end,
+    because a later test may delete the leaked rows and hide them. Skipped when there is no
+    test database."""
+    yield
+    if _guard_engine is None:
+        return
+    with _guard_engine.connect() as connection:
+        left = {
+            table: connection.execute(text(f"SELECT count(*) FROM {table}")).scalar()
+            for table in ("users", "venues", "sessions", "login_tokens")
+        }
+    left = {table: count for table, count in left.items() if count}
+    assert not left, f"this test left rows in the test database (it committed): {left}"
 
 
 @pytest.fixture

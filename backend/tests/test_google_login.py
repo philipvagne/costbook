@@ -14,6 +14,7 @@ from starlette.responses import RedirectResponse
 from app.api import auth
 from app.api.auth import get_google
 from app.config import Settings, get_settings
+from app.db import get_db
 from app.google_login import (
     GOOGLE_PATH,
     AuthlibGoogleLogin,
@@ -339,8 +340,10 @@ def test_login_never_reveals_the_provider_error(client):
 # --- The short-lived redirect cookie ------------------------------------------------------
 
 
-def mini_app(secure: bool, fake) -> TestClient:
-    """The auth routes plus only the redirect-cookie middleware, to look at that cookie alone."""
+def mini_app(secure: bool, fake, db) -> TestClient:
+    """The auth routes plus only the redirect-cookie middleware, to look at that cookie alone.
+    It uses the test's own rolled-back session: without that, the real callback would commit a
+    user into the real database (it did, until M2.2)."""
     small = FastAPI()
     small.include_router(auth.router, prefix="/api")
     small.add_middleware(RedirectCookieOnGoogleRoutes, secret_key="s" * 40, secure=secure)
@@ -352,11 +355,12 @@ def mini_app(secure: bool, fake) -> TestClient:
     )
     small.dependency_overrides[get_settings] = lambda: test_settings
     small.dependency_overrides[get_google] = lambda: fake
+    small.dependency_overrides[get_db] = lambda: db
     return TestClient(small)
 
 
-def test_the_redirect_cookie_is_short_lived_scoped_and_secure_in_production():
-    response = mini_app(True, FakeGoogle(ANNA)).get(
+def test_the_redirect_cookie_is_short_lived_scoped_and_secure_in_production(db):
+    response = mini_app(True, FakeGoogle(ANNA), db).get(
         "/api/auth/google/login", follow_redirects=False
     )
     cookie = response.headers["set-cookie"]
@@ -368,15 +372,15 @@ def test_the_redirect_cookie_is_short_lived_scoped_and_secure_in_production():
     assert "secure" in lowered.replace("samesite", "")
 
 
-def test_the_redirect_cookie_is_not_secure_only_when_cookies_are_allowed_insecure():
-    response = mini_app(False, FakeGoogle(ANNA)).get(
+def test_the_redirect_cookie_is_not_secure_only_when_cookies_are_allowed_insecure(db):
+    response = mini_app(False, FakeGoogle(ANNA), db).get(
         "/api/auth/google/login", follow_redirects=False
     )
     assert "secure" not in response.headers["set-cookie"].lower().replace("samesite", "")
 
 
-def test_the_callback_deletes_the_redirect_cookie():
-    web = mini_app(False, FakeGoogle(ANNA))
+def test_the_callback_deletes_the_redirect_cookie(db):
+    web = mini_app(False, FakeGoogle(ANNA), db)
     web.get("/api/auth/google/login", follow_redirects=False)  # the cookie is now in the jar
     response = callback(web)
     deleted = [c for c in response.headers.get_list("set-cookie") if c.startswith("google_login=")]
@@ -384,8 +388,8 @@ def test_the_callback_deletes_the_redirect_cookie():
     assert "max-age=0" in deleted[0].lower() or "1970" in deleted[0]
 
 
-def test_outside_the_google_routes_the_redirect_cookie_cannot_even_be_written():
-    web = mini_app(False, FakeGoogle(ANNA))
+def test_outside_the_google_routes_the_redirect_cookie_cannot_even_be_written(db):
+    web = mini_app(False, FakeGoogle(ANNA), db)
 
     @web.app.get("/api/not-google")
     def sneaky(request: Request):
@@ -395,8 +399,8 @@ def test_outside_the_google_routes_the_redirect_cookie_cannot_even_be_written():
         web.get("/api/not-google")
 
 
-def test_other_routes_never_set_or_need_the_redirect_cookie():
-    web = mini_app(False, FakeGoogle(ANNA))
+def test_other_routes_never_set_or_need_the_redirect_cookie(db):
+    web = mini_app(False, FakeGoogle(ANNA), db)
     response = web.get("/api/auth/me")  # signed out: 401, and no cookie of any kind
     assert response.status_code == 401
     assert "set-cookie" not in response.headers
