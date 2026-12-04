@@ -13,3 +13,8 @@
 **Trade-offs:** every venue table that is referenced needs an extra unique constraint, and every referencing table writes `venue_id` into its foreign key. A beginner meets an unusual pattern, so the guard's failure message explains it. The id of a row is still globally unique (it is a UUID); the composite key is about *which venue the reference lives in*.
 
 **Not done (still a candidate for M7):** PostgreSQL row-level security as a second layer, see `0006`.
+
+**Limits to know:**
+- The "venue never changes" check runs on changes made through Python objects (the `venue_id` column loads its old value when set, so it also works on expired rows, for example right after a commit). A hand-written bulk `UPDATE ... SET venue_id` bypasses it, so such statements must never touch `venue_id`.
+- A composite foreign key whose referencing column can be NULL skips the check for that row (PostgreSQL's default matching). So every column that points at another venue table is `NOT NULL`.
+- The guard checks the shape of each foreign key (exactly two columns, `venue_id` paired with `venue_id`, the other pair pointing at `id`). PostgreSQL itself refuses a foreign key to columns without a unique constraint.

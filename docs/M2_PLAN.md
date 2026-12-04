@@ -62,7 +62,7 @@ Both tables are venue-owned (inherit `VenueOwned`), created by one Alembic migra
 - Unique name per venue, case-insensitive, among non-archived ingredients. To avoid depending on the database's locale (local PostgreSQL 19 and CI's 16 may differ for å/ä/ö), the API stores a second column `name_key` = the name trimmed, inner whitespace collapsed, Unicode-normalised (NFC) and case-folded (`casefold()`) **by Python**, with a partial unique index on `(venue_id, name_key) where archived_at is null`. A test covers `Å`/`å`, `Ä`/`ä`, `Ö`/`ö`. Restoring an archived ingredient whose name is now taken answers `duplicate_ingredient_name`. See question 2.
 
 **`ingredient_prices`** (the history: append-only in spirit, see question 4)
-- `id`, `venue_id`, `ingredient_id` (composite foreign key `(venue_id, ingredient_id)` to `ingredients(venue_id, id)`).
+- `id`, `venue_id`, `ingredient_id` (**NOT NULL**, composite foreign key `(venue_id, ingredient_id)` to `ingredients(venue_id, id)`). M2.2 also adds a test that inserts a cross-venue price row and expects the database to refuse it.
 - What the person typed, kept so the history is understandable: `price` (total paid, ex moms), `packs` (how many packs, a whole number, default 1), `pack_size` (amount per pack, `NUMERIC`), `pack_unit` (the friendly unit), so "24 × 33 cl for 312 kr" is `price 312, packs 24, pack_size 33, unit cl`.
 - `deleted_at` (nullable): a price removed by mistake. Soft delete, so a row is never lost silently; M3 invoice-sourced rows and M4's "what changed" view can still refer to it.
 - What the API worked out: `cost_per_base_unit` (`NUMERIC(20,10)`, CHECK > 0).
