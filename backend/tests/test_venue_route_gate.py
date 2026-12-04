@@ -51,6 +51,25 @@ def test_the_guard_catches_a_route_that_has_both_the_gate_and_the_raw_session():
     ]
 
 
+def test_the_guard_finds_a_route_whose_prefix_is_given_when_the_router_is_included():
+    inner = APIRouter()
+
+    @inner.get("/leaky")
+    def leaky(db: Session = Depends(get_db)) -> dict:
+        return {}
+
+    middle = APIRouter()
+    middle.include_router(inner, prefix="/venues/{venue_id}/things")
+    web = FastAPI()
+    web.include_router(middle, prefix="/api")  # two levels of include, prefix on each
+    found = api_routes_under_a_venue(web)
+    assert [path for path, _ in found] == ["/api/venues/{venue_id}/things/leaky"]
+    assert venue_routes_without_the_gate(found) == [
+        "GET /api/venues/{venue_id}/things/leaky: does not use the gate",
+        "GET /api/venues/{venue_id}/things/leaky: takes the raw database session",
+    ]
+
+
 def test_the_guard_accepts_a_route_that_only_uses_the_gate():
     router = APIRouter()
 

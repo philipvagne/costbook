@@ -28,8 +28,14 @@ def venue_references_with_problems(base) -> list[str]:
             if constraint.referred_table.name not in owned:
                 continue
             pairs = {(fk.parent.name, fk.column.name) for fk in constraint.elements}
-            targets = {remote for _, remote in pairs}
-            if ("venue_id", "venue_id") not in pairs or "id" not in targets:
+            others = pairs - {("venue_id", "venue_id")}
+            exactly_the_composite_key = (
+                len(constraint.elements) == 2
+                and ("venue_id", "venue_id") in pairs
+                and len(others) == 1
+                and next(iter(others))[1] == "id"
+            )
+            if not exactly_the_composite_key:
                 problems.append(f"{name} -> {constraint.referred_table.name}")
     return problems
 

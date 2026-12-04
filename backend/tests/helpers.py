@@ -74,9 +74,10 @@ def venue_routes_that_let_outsiders_in(
     return wrong, tried
 
 
-def venue_routes_without_the_gate(routers_or_routes) -> list[str]:
+def venue_routes_without_the_gate(routes: list[tuple[str, object]]) -> list[str]:
     """Looks at the dependencies each /venues/{venue_id}/... route declares itself.
 
+    `routes` is what api_routes_under_a_venue returns: (full address, route) pairs.
     A route must depend on the gate (venue_scope), and must NOT depend directly on get_db or
     require_session: the gate already uses them, and a route that takes the raw database
     session could read any venue's rows. Returns the routes that break the rule.
@@ -85,9 +86,9 @@ def venue_routes_without_the_gate(routers_or_routes) -> list[str]:
     from app.db import get_db
 
     problems = []
-    for route in routers_or_routes:
+    for full_path, route in routes:
         calls = [d.call for d in route.dependant.dependencies]
-        label = f"{sorted(route.methods)[0]} {route.path}"
+        label = f"{sorted(route.methods)[0]} {full_path}"
         if venue_scope not in calls:
             problems.append(f"{label}: does not use the gate")
         if get_db in calls:
@@ -95,20 +96,25 @@ def venue_routes_without_the_gate(routers_or_routes) -> list[str]:
     return problems
 
 
-def api_routes_under_a_venue(app: FastAPI) -> list:
-    """Every real route whose address starts with /venues/{venue_id} (the address inside the
-    router, without the /api prefix that main.py adds)."""
+def api_routes_under_a_venue(app: FastAPI) -> list[tuple[str, object]]:
+    """Every real route whose full address contains /venues/{venue_id}, as (address, route).
+
+    Prefixes are added up while walking, whether they were given when the router was made or
+    when it was included (`include_router(..., prefix=...)`), at any depth. This relies on
+    FastAPI's `original_router` and `include_context` (checked against FastAPI 0.165); if
+    FastAPI changes them, the guard test's "found something" check fails loudly.
+    """
     from fastapi.routing import APIRoute
 
-    found = []
+    found: list[tuple[str, object]] = []
 
-    def walk(routes):
+    def walk(routes, prefix: str) -> None:
         for route in routes:
-            inner = getattr(route, "original_router", None)  # FastAPI wraps included routers
+            inner = getattr(route, "original_router", None)
             if inner is not None:
-                walk(inner.routes)
-            elif isinstance(route, APIRoute) and route.path.startswith("/venues/{venue_id}"):
-                found.append(route)
+                walk(inner.routes, prefix + route.include_context.prefix)
+            elif isinstance(route, APIRoute) and "/venues/{venue_id}" in prefix + route.path:
+                found.append((prefix + route.path, route))
 
-    walk(app.router.routes)
+    walk(app.router.routes, "")
     return found
