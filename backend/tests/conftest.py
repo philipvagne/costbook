@@ -7,9 +7,11 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
-from app.config import get_settings
+from app.api.auth import get_email_sender
+from app.config import Settings, get_settings
 from app.db import get_db
 from app.main import app
+from tests.fakes import FakeEmailSender
 
 
 @pytest.fixture(scope="session")
@@ -31,14 +33,30 @@ def test_engine():
 
 
 @pytest.fixture
-def client(test_engine):
-    """A test client whose requests use the test database."""
+def settings() -> Settings:
+    """Settings for tests: development mode over plain http, so the session cookie works with
+    the test client. Individual tests build other Settings to test the production rules."""
+    return Settings(
+        database_url="postgresql+psycopg://unused",
+        app_env="development",
+        app_base_url="http://localhost:5173",
+        cookie_secure=False,
+        _env_file=None,
+    )
 
-    def override_get_db():
-        with Session(test_engine) as session:
-            yield session
 
-    app.dependency_overrides[get_db] = override_get_db
+@pytest.fixture
+def outbox() -> FakeEmailSender:
+    return FakeEmailSender()
+
+
+@pytest.fixture
+def client(db, settings, outbox):
+    """A test client. Requests use the same rolled-back test session as the test itself, the
+    test settings, and the fake email sender."""
+    app.dependency_overrides[get_db] = lambda: db
+    app.dependency_overrides[get_settings] = lambda: settings
+    app.dependency_overrides[get_email_sender] = lambda: outbox
     yield TestClient(app)
     app.dependency_overrides.clear()
 

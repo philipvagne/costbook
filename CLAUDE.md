@@ -68,7 +68,7 @@ Keep this section up to date as the project grows. Shell is Git Bash on Windows;
 - **The repository is public.** Never commit secrets, real invoices, real recipes or personal data. `.env` stays git-ignored, `.env.example` has placeholders only. If a secret is ever committed, say so immediately so it can be revoked.
 - No login tokens in `localStorage` or any JavaScript-readable storage. Sessions are HttpOnly, Secure, SameSite cookies set by the API. State-changing requests need a CSRF token.
 - Login: verify Google tokens properly (state, nonce, verified email). Email-link tokens: store only a hash, one-time use, short expiry, rate limited. The same verified email is the same account.
-- Never log invoice or recipe contents, tokens or email addresses.
+- Never log invoice or recipe contents, tokens or email addresses. The one exception: in development only, the console email sender prints the login link (no address), see `docs/decisions/0007-dev-login-link-in-console.md`; the app refuses to start with it in any other environment.
 - Validate uploads (type and size). Don't store uploaded files unless the plan says so.
 - Sample documents used for tests and evaluation must be synthetic.
 

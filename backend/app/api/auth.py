@@ -1,0 +1,235 @@
+import uuid
+from dataclasses import dataclass
+from datetime import UTC, datetime
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app import auth_service
+from app.config import Settings, get_settings
+from app.db import get_db
+from app.mail import EmailSender
+from app.models import Membership, User, UserSession, Venue
+from app.security import InvalidEmail, normalize_email, same_secret
+
+router = APIRouter(prefix="/auth", tags=["auth"])
+
+SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+CSRF_HEADER = "X-CSRF-Token"
+
+
+# --- Shapes of requests and answers (these become the TypeScript types) ------------------
+
+
+class ApiError(BaseModel):
+    """Errors carry a code, not a sentence. The front end shows the sentence, in the user's
+    language."""
+
+    code: str
+
+
+class ErrorResponse(BaseModel):
+    detail: ApiError
+
+
+class EmailLinkRequest(BaseModel):
+    email: str = Field(max_length=254)
+
+
+class EmailLinkAccepted(BaseModel):
+    # Always the same answer, whether or not an email was really sent.
+    status: str = "accepted"
+
+
+class VerifyLinkRequest(BaseModel):
+    token: str = Field(min_length=1, max_length=200)
+
+
+class UserOut(BaseModel):
+    id: uuid.UUID
+    email: str
+    name: str | None
+
+
+class VenueOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    role: str
+
+
+class Me(BaseModel):
+    user: UserOut
+    venues: list[VenueOut]
+    csrf_token: str
+
+
+def error(status_code: int, code: str) -> HTTPException:
+    return HTTPException(status_code=status_code, detail={"code": code})
+
+
+# --- Dependencies ------------------------------------------------------------------------
+
+
+def get_email_sender(request: Request) -> EmailSender:
+    """The sender chosen at start-up (tests replace this with a fake)."""
+    return request.app.state.email_sender
+
+
+def session_cookie_name(settings: Settings) -> str:
+    # Browsers only accept the "__Host-" prefix on Secure cookies. It pins the cookie to our
+    # own host. Development over plain http gets a plain name.
+    return "__Host-session" if settings.cookie_secure else "session"
+
+
+def check_origin(request: Request, settings: Settings = Depends(get_settings)) -> None:
+    """Login endpoints have no session yet, so no CSRF token. Instead: a browser always says
+    which site a POST came from (the Origin header). If it is not us, refuse. A request with
+    no Origin at all is not from a browser (curl, tests), and a forged cross-site request
+    from a browser always has one."""
+    origin = request.headers.get("origin")
+    if origin is not None and origin not in settings.allowed_origins:
+        raise error(403, "origin_not_allowed")
+
+
+@dataclass
+class CurrentSession:
+    session: UserSession
+    user: User
+
+
+def require_session(
+    request: Request,
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> CurrentSession:
+    """Every route that needs a signed-in user uses this, and nothing else.
+
+    It checks the cookie, and for anything that changes data it also checks the CSRF header,
+    so a route cannot be signed-in-only and forget the CSRF check.
+    """
+    token = request.cookies.get(session_cookie_name(settings))
+    session = auth_service.find_session(db, token, utcnow()) if token else None
+    if session is None:
+        raise error(401, "not_signed_in")
+    user = db.get(User, session.user_id)
+    if user is None:  # cannot happen (sessions are deleted with their user), but be safe
+        raise error(401, "not_signed_in")
+
+    if request.method not in SAFE_METHODS:
+        sent = request.headers.get(CSRF_HEADER)
+        if sent is None or not same_secret(sent, session.csrf_token):
+            raise error(403, "csrf_failed")
+    return CurrentSession(session, user)
+
+
+def utcnow() -> datetime:
+    return datetime.now(UTC)
+
+
+# --- Helpers -----------------------------------------------------------------------------
+
+
+def build_me(db: Session, current: CurrentSession) -> Me:
+    rows = db.execute(
+        select(Venue.id, Venue.name, Membership.role)
+        .join(Membership, Membership.venue_id == Venue.id)
+        .where(Membership.user_id == current.user.id)
+        .order_by(Venue.created_at)
+    )
+    return Me(
+        user=UserOut(id=current.user.id, email=current.user.email, name=current.user.name),
+        venues=[VenueOut(id=r.id, name=r.name, role=r.role) for r in rows],
+        csrf_token=current.session.csrf_token,
+    )
+
+
+def cookie_options(settings: Settings) -> dict:
+    return {
+        "key": session_cookie_name(settings),
+        "httponly": True,  # JavaScript on the page cannot read it
+        "secure": settings.cookie_secure,  # only sent over https
+        "samesite": "lax",  # not sent on cross-site POSTs
+        "path": "/",
+    }
+
+
+# --- Routes ------------------------------------------------------------------------------
+
+
+@router.post(
+    "/email/request",
+    status_code=202,
+    response_model=EmailLinkAccepted,
+    responses={403: {"model": ErrorResponse}, 422: {"model": ErrorResponse}},
+    dependencies=[Depends(check_origin)],
+)
+def request_email_link(
+    body: EmailLinkRequest,
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+    sender: EmailSender = Depends(get_email_sender),
+) -> EmailLinkAccepted:
+    """Ask for a login link. The answer is the same whether or not the address is known or
+    a rate limit was hit, so this cannot be used to find out anything."""
+    try:
+        email = normalize_email(body.email)
+    except InvalidEmail:
+        raise error(422, "invalid_email") from None
+    auth_service.request_login_link(db, email, settings.app_base_url, sender, utcnow())
+    return EmailLinkAccepted()
+
+
+@router.post(
+    "/email/verify",
+    response_model=Me,
+    responses={400: {"model": ErrorResponse}, 403: {"model": ErrorResponse}},
+    dependencies=[Depends(check_origin)],
+)
+def verify_email_link(
+    body: VerifyLinkRequest,
+    response: Response,
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> Me:
+    """Use a login link (the front end calls this when the person presses "Sign in")."""
+    try:
+        signed_in = auth_service.sign_in_with_login_link(db, body.token, utcnow())
+    except auth_service.InvalidLoginLink:
+        raise error(400, "invalid_login_link") from None
+    response.set_cookie(
+        value=signed_in.session_token,
+        max_age=int(auth_service.SESSION_LIFETIME.total_seconds()),
+        **cookie_options(settings),
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return build_me(db, CurrentSession(signed_in.session, signed_in.user))
+
+
+@router.get("/me", response_model=Me, responses={401: {"model": ErrorResponse}})
+def me(
+    response: Response,
+    db: Session = Depends(get_db),
+    current: CurrentSession = Depends(require_session),
+) -> Me:
+    """Who is signed in, their venues, and the CSRF value for later requests. The front end
+    calls this on every page load."""
+    response.headers["Cache-Control"] = "no-store"  # never cache: it holds the CSRF value
+    return build_me(db, current)
+
+
+@router.post(
+    "/logout",
+    status_code=204,
+    responses={401: {"model": ErrorResponse}, 403: {"model": ErrorResponse}},
+)
+def logout(
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+    current: CurrentSession = Depends(require_session),
+) -> Response:
+    auth_service.end_session(db, current.session)
+    response = Response(status_code=204)
+    response.delete_cookie(**cookie_options(settings))
+    return response

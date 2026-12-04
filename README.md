@@ -13,7 +13,7 @@ All commands are for **Git Bash** on Windows, run from the repository root (`D:/
 ### One time only
 
 1. **Database.** PostgreSQL 16 or newer must be installed and running. Create a user `costbook` and two databases, `costbook` and `costbook_test`, both owned by that user.
-2. **Settings.** Copy `.env.example` to `.env` and replace `CHANGE_ME` with the `costbook` user's password (in both URLs). `.env` is ignored by git. Never commit it.
+2. **Settings.** Copy `.env.example` to `.env` and replace `CHANGE_ME` with the `costbook` user's password (in both URLs). Keep the lines `APP_ENV=development` and `COOKIE_SECURE=false` for work on your own machine: without them the API starts in its safe production mode and **refuses to start** (it says why). `.env` is ignored by git. Never commit it.
 3. **Back end packages.**
    ```bash
    cd backend && py -3.15 -m venv .venv && .venv/Scripts/python -m pip install -r requirements-dev.txt && cd ..
@@ -67,6 +67,10 @@ Symptoms: `start-api.sh` prints "Cannot reach the database", or the page says th
 4. If the password contains characters like `@`, `:` or `/`, they must be URL-encoded in `.env` (or pick a simpler password).
 
 Giving up after 5 seconds is deliberate, so a stopped database shows a clear message instead of freezing.
+
+### Signing in during development
+
+There is no email service yet. When you ask for a login link, the API prints it in the terminal where `start-api.sh` runs (a line starting with `LOGIN LINK (development only):`). Copy the link into the browser. This only works with `APP_ENV=development`.
 
 ### When the API changes
 
