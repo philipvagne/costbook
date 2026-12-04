@@ -180,6 +180,7 @@ Each milestone includes **both** the API and the screens, with Swedish and Engli
 | M8 | Portfolio write-up | README with screenshots, decision log, architecture diagram, what you would do next |
 
 ### M7 checklist (collected as we go)
+- Make creating a venue (and other creates) safe to repeat after a dropped connection, so pressing Create again cannot make a duplicate (for example an idempotency key, or a unique name per user).
 - Hardening candidate: show which email a login link signs in as, before the Sign in button (needs a back end endpoint that reads a token without using it). Decided 2026-12-04 to leave out until before real customers.
 - Per-IP rate limit for login-link requests at the reverse proxy (replaces the removed global limit), plus a cap on venues per person (decisions/0009, M1_PLAN risks).
 - Do not log query strings on `/login/verify` (the login token is in the address). Check the proxy's access log format too.
@@ -187,6 +188,10 @@ Each milestone includes **both** the API and the screens, with Swedish and Engli
 - Send `Referrer-Policy: no-referrer` as a real header from the proxy as well (M1.4 only uses a meta tag and the dev-server header).
 - Consider PostgreSQL row-level security as a second tenant-isolation layer (decisions/0006).
 - Production settings: `APP_ENV=production`, `COOKIE_SECURE=true`, a real email sender (decisions/0008).
+
+### M6: UI wording to review
+
+The texts written so far are too formal for tired managers. Go through every string in `sv.json` and `en.json` (login, verify, welcome, errors) and make them shorter and warmer. Ask the developer for how a bar would say it.
 
 ## 7. Testing and quality
 - Unit tests for all maths: pack sizes, unit conversion within families, portions, rounding, moms
