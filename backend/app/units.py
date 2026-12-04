@@ -193,8 +193,17 @@ def display_price(cost_per_base: Decimal, family: str) -> DisplayPrice:
 def _decimals(value: Decimal) -> int:
     """How many decimals a (finite) Decimal has. 12.50 has 1 (trailing zeros do not count),
     1E-50 has 50, 1E+5 has 0."""
-    exponent = value.normalize().as_tuple().exponent
-    return max(0, -exponent)  # type: ignore[operator]
+    # Read the digits as they are. normalize() would round to the context precision (28 digits)
+    # and could make a value with 38 decimals look as if it had none.
+    sign, digits, exponent = value.as_tuple()
+    zeros = 0  # trailing zeros in the digits are not real decimals
+    for digit in reversed(digits):
+        if digit != 0:
+            break
+        zeros += 1
+    if zeros == len(digits):  # the value is zero
+        return 0
+    return max(0, -(exponent + zeros))  # type: ignore[operator]
 
 
 def _plain(value: Decimal) -> str:

@@ -382,3 +382,16 @@ def test_display_refuses_a_cost_that_could_never_have_been_stored(bad):
 
 def test_typed_pack_counts_with_white_space_around_are_trimmed():
     assert parse_packs("5" + chr(10)) == 5 and parse_packs(" 5 ") == 5
+
+
+def test_many_decimals_are_counted_exactly_not_after_rounding():
+    """38 decimals must be refused. Counting after normalize() would round the value to 28
+    digits first and see no decimals at all."""
+    long_one = D("1.00000000000000000000000000000000000001")
+    for args in [(long_one, 1, D("10")), (D("10"), 1, long_one)]:
+        with pytest.raises(InvalidAmount):
+            cost_per_base_unit(*args, "g", "weight")
+
+
+def test_trailing_zeros_are_not_decimals():
+    assert cost_per_base_unit(D("12.5000"), 1, D("1000.0000"), "g", "weight") == D("0.0125000000")
