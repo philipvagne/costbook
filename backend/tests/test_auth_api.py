@@ -366,3 +366,56 @@ def test_login_links_are_dated_in_utc(client, outbox, db):
     created = db.scalars(select(LoginToken.created_at)).one()
     assert created.tzinfo is not None
     assert abs(datetime.now(UTC) - created) < timedelta(minutes=1)
+
+
+# --- Added after the M1.2 review ---------------------------------------------------------
+
+
+def test_extra_origins_exist_only_in_development():
+    production = Settings(
+        database_url="postgresql+psycopg://unused",
+        app_env="production",
+        app_base_url="https://costbook.example/",
+        _env_file=None,
+    )
+    assert production.allowed_origins == {"https://costbook.example"}  # nothing else, no slash
+
+    development = Settings(
+        database_url="postgresql+psycopg://unused", app_env="development", _env_file=None
+    )
+    assert "http://localhost:5173" in development.allowed_origins
+    assert "http://localhost:8000" in development.allowed_origins  # the API's own /docs page
+
+
+def test_a_null_origin_is_refused(client, outbox):
+    """Browsers send "Origin: null" from sandboxed or odd contexts. It is not us."""
+    response = client.post(
+        "/api/auth/email/request", json={"email": "anna@example.com"}, headers={"Origin": "null"}
+    )
+    assert response.status_code == 403
+    assert outbox.sent == []
+
+
+def test_in_production_mode_logout_clears_the_secure_host_cookie(client, outbox, db):
+    """If the clearing cookie had a different name or flags than the real one, the browser
+    would keep the signed-in cookie. The test client will not send a Secure cookie over http,
+    so the cookie is passed by hand."""
+    app.dependency_overrides[get_settings] = lambda: Settings(
+        database_url="postgresql+psycopg://unused", app_env="production", _env_file=None
+    )
+    client.post("/api/auth/email/request", json={"email": "anna@example.com"})
+    verified = client.post("/api/auth/email/verify", json={"token": outbox.last_token})
+    cookie_value = verified.headers["set-cookie"].split(";")[0].split("=", 1)[1]
+    csrf = verified.json()["csrf_token"]
+
+    response = client.post(
+        "/api/auth/logout",
+        headers={"X-CSRF-Token": csrf, "Cookie": f"__Host-session={cookie_value}"},
+    )
+    assert response.status_code == 204
+    header = response.headers["set-cookie"].lower()
+    assert header.startswith("__host-session=")
+    assert "secure" in header
+    assert "path=/" in header
+    assert "max-age=0" in header
+    assert count(db, UserSession) == 0

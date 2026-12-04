@@ -223,6 +223,7 @@ For real users later: switch the consent screen to **In production**. With these
 
 - **Authlib on Python 3.15:** Authlib supports `httpx2` (checked), and its dependencies have Python 3.15 packages, but its listed supported Python versions stop at 3.14. It is pure Python, so I expect no problem, and I will run its tests in our suite at M1.6 before relying on it.
 - **Secure cookies on `http://localhost`:** browsers accept them on localhost in most cases, but behaviour differs a little between browsers, which is why `COOKIE_SECURE` is configurable. The `__Host-` name prefix may need a development exception. I will verify in your browser.
+- **The rate limits can lock people out** (5 requests for someone's address block their link for an hour; 100 requests block everyone's). See `docs/decisions/0009-login-endpoint-protections.md`; the fix is a per-IP limit at the proxy in M7.
 - **No per-IP rate limit.** One attacker could still ask for many links for different addresses, up to the global cap. A proper per-IP limit belongs at the reverse proxy in M7.
 - **Email scanners opening links** are handled by the "Sign in" button page. Corporate scanners that *click buttons* are very rare.
 - **Google "Testing" mode** limits who can sign in to the test users you list. Fine for development.
