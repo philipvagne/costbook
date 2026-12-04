@@ -199,6 +199,8 @@ Each step is a few small commits, and I stop at the end of each step for your re
 
 I lean towards **A** (a vetted library doing the state checks is the safer bet for a beginner), but both are defensible and this only matters at M1.6, so **we decide then**. Nothing is added now.
 
+**Decided 2026-12-04: option A.** `itsdangerous` and `SESSION_SECRET` are added, see `docs/decisions/0011-google-sign-in-and-the-redirect-cookie.md`.
+
 I am **not** adding: an email-validation library (I do simple checks; the real validation is that the email arrives), a rate-limit library (database counts are enough for now), or a JWT library (we use random session tokens, not JWTs).
 
 **Front end (npm):**
