@@ -28,6 +28,17 @@ class Settings(BaseSettings):
     # docs/decisions/0007-dev-login-link-in-console.md).
     email_sender: str = "console"
 
+    # Google sign-in. All three must be set together (see app/mail.py check_startup_settings).
+    # With none of them set, the Google button explains that Google sign-in is not available.
+    google_client_id: str | None = None
+    google_client_secret: str | None = None
+    # Signs the short-lived cookie that holds Google's state/nonce values during the redirect.
+    session_secret: str | None = None
+
+    @property
+    def google_enabled(self) -> bool:
+        return bool(self.google_client_id and self.google_client_secret and self.session_secret)
+
     @property
     def is_development(self) -> bool:
         return self.app_env == "development"
