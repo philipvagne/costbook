@@ -25,6 +25,8 @@ NEW_TABLES = {
     "sessions",
     "venues",
     "memberships",
+    "ingredients",
+    "ingredient_prices",
 }
 
 
