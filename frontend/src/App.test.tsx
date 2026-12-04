@@ -166,13 +166,19 @@ describe('signing out', () => {
     expect(post.headers.get('X-CSRF-Token')).toBe('csrf-123')
   })
 
-  it('shows a message if the sign-out is refused', async () => {
-    fakeApi({
+  it('shows a message and asks who is signed in again if the sign-out is refused', async () => {
+    const requests = fakeApi({
       ...SIGNED_IN,
       'POST /api/auth/logout': () => apiError(403, 'csrf_failed'),
     })
     renderApp('/')
     fireEvent.click(await screen.findByRole('button', { name: 'Logga ut' }))
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Något har ändrats'))
+    // The first GET /me was the page load; a second one proves the refresh after the refusal.
+    await waitFor(() =>
+      expect(
+        requests.filter((r) => r.method === 'GET' && r.url.endsWith('/api/auth/me')),
+      ).toHaveLength(2),
+    )
   })
 })
