@@ -86,6 +86,17 @@ Keep this section up to date as the project grows. Shell is Git Bash on Windows;
 - Database changes go through Alembic migrations, never by editing tables by hand.
 - Small commits with clear messages. One concern per commit.
 
+### Review loop (every sub-step of a milestone)
+1. Implement the sub-step, with tests, in small commits.
+2. Run `./scripts/check-all.sh`. Fix failures first.
+3. Call the `reviewer` agent (`.claude/agents/reviewer.md`). It is read-only and reports a verdict, "Must fix", "Should fix", an explanation and a hand-check list.
+4. Fix every "Must fix" item and re-run steps 2 and 3. **At most 2 fix rounds.** If the reviewer still does not approve, stop and tell the developer exactly what is unresolved. Do not loop further and do not argue a finding away: if you disagree with it, say so and let the developer decide.
+5. "Should fix" items: fix the cheap ones; list the rest for the developer.
+6. **Never push.** The developer pushes.
+7. End each report with the reviewer's verdict and its "What to check by hand" list, plus anything you are unsure about or could not verify.
+
+**Always stop and ask the developer before:** adding a dependency (Python or npm); changing the plan or the data model beyond what the plan says; any security design change (sessions, cookies, CSRF, token handling, login rules, tenant scoping); deleting files; anything touching deployment, CI secrets, `.env` or other secrets. Approval for one of these does not carry over to the next.
+
 ### Process
 - For anything larger than a small fix: propose a short plan first, then build after he agrees.
 - Don't expand scope. If you notice a good idea outside the current milestone, add it to the "Next" list in the plan instead of building it.
