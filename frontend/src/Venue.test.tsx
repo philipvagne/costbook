@@ -97,6 +97,17 @@ describe('venue page', () => {
     expect(screen.getByRole('link', { name: 'Till startsidan' })).toBeInTheDocument()
   })
 
+  it('shows the same not-found page for a broken address (API answers 422)', async () => {
+    fakeApi({
+      'GET /api/auth/me': () => json(ME_WITH_VENUE),
+      'GET /api/venues/not-an-id': () => apiError(422, 'invalid_request'),
+    })
+    renderApp('/v/not-an-id')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Vi hittar inte det du letar efter')
+    expect(screen.queryByText(/formuläret/)).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Till startsidan' })).toBeInTheDocument()
+  })
+
   it('shows a loading message, and an error with a retry button if the server is down', async () => {
     fakeApi({
       'GET /api/auth/me': () => json(ME_WITH_VENUE),
