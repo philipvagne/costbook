@@ -16,6 +16,7 @@ from app.api.auth import get_google
 from app.config import Settings, get_settings
 from app.google_login import (
     GOOGLE_PATH,
+    AuthlibGoogleLogin,
     GoogleClaims,
     GoogleLoginFailed,
     RedirectCookieOnGoogleRoutes,
@@ -155,6 +156,36 @@ def test_a_google_outage_during_the_callback_ends_on_the_login_page(client, db):
     use_google(Down())
     assert callback(client).headers["location"].endswith("error=google_failed")
     assert count(db, User) == 0
+
+
+def test_the_reason_is_logged_as_a_warning_but_never_shown(client, caplog):
+    use_google(FakeGoogle(fail=True))
+    with caplog.at_level("WARNING", logger="app.api.auth"):
+        response = callback(client)
+    assert "google login failed: pretend failure" in caplog.text
+    assert "pretend" not in response.headers["location"]
+
+
+def test_an_exception_text_from_google_is_not_logged():
+    # What reaches the log is only what GoogleLoginFailed carries: the error class name.
+    google = AuthlibGoogleLogin(CLIENT_ID, "secret")  # pragma: allowlist secret
+
+    class Broken:
+        async def authorize_access_token(self, request):
+            raise ConnectionError("token=abc123 code=xyz")
+
+    google.client = Broken()
+    with pytest.raises(GoogleLoginFailed) as caught:
+        asyncio.run(google.finish(None))
+    assert str(caught.value) == "ConnectionError"
+
+
+def test_a_bad_google_address_is_logged_without_the_address(client, caplog):
+    use_google(FakeGoogle(GoogleClaims("sub-x", "not-an-email", None)))
+    with caplog.at_level("WARNING", logger="app.api.auth"):
+        callback(client)
+    assert "invalid email address" in caplog.text
+    assert "not-an-email" not in caplog.text
 
 
 # --- The routes, with a fake Google ------------------------------------------------------

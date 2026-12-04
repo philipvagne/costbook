@@ -1,3 +1,4 @@
+import logging
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -16,6 +17,8 @@ from app.google_login import GoogleLogin, GoogleLoginFailed
 from app.mail import EmailSender
 from app.models import Membership, User, UserSession, Venue
 from app.security import InvalidEmail, normalize_email, same_secret
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -269,7 +272,13 @@ async def google_callback(
     try:
         claims = await google.finish(request)
         signed_in = auth_service.sign_in_with_google(db, claims, utcnow())
-    except (GoogleLoginFailed, InvalidEmail):
+    except GoogleLoginFailed as failure:
+        # The reason is for whoever runs the server, never for the person. GoogleLoginFailed
+        # carries only our own fixed wording or an error class name, never tokens or codes.
+        logger.warning("google login failed: %s", failure)
+        return back_to_login(settings, "google_failed")
+    except InvalidEmail:
+        logger.warning("google login failed: Google sent an invalid email address")
         return back_to_login(settings, "google_failed")
     finally:
         # The redirect cookie has done its job: delete it, whatever happened.

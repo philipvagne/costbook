@@ -25,7 +25,9 @@ REDIRECT_COOKIE_LIFETIME_SECONDS = 5 * 60  # the redirect to Google and back tak
 
 class GoogleLoginFailed(Exception):
     """Anything wrong with the Google answer. The person only sees "Google sign-in failed";
-    the reason is never shown (it could help an attacker)."""
+    the reason is never shown (it could help an attacker). It is logged as a warning, so the
+    message must be our own fixed wording or an error class name: never a token, a code or the
+    text of another exception."""
 
 
 class GoogleClaims(NamedTuple):
