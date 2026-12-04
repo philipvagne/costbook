@@ -4,27 +4,16 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import func, select, text
+from sqlalchemy import select, text
 
 from app.config import Settings, get_settings
 from app.db import get_db
 from app.main import app
 from app.models import LoginToken, Membership, User, UserSession, Venue
 from app.security import hash_token
+from tests.helpers import count, sign_in
 
 ORIGIN = {"Origin": "http://localhost:5173"}
-
-
-def sign_in(client, outbox, email="anna@example.com"):
-    """Ask for a link, 'open' it and press Sign in. Returns the answer of the verify call."""
-    assert client.post("/api/auth/email/request", json={"email": email}).status_code == 202
-    response = client.post("/api/auth/email/verify", json={"token": outbox.last_token})
-    assert response.status_code == 200, response.text
-    return response.json()
-
-
-def count(db, model) -> int:
-    return db.scalar(select(func.count()).select_from(model))
 
 
 # --- Asking for a link -----------------------------------------------------------------
