@@ -72,3 +72,43 @@ def venue_routes_that_let_outsiders_in(
             if signed_in.status_code != 404:
                 wrong.append(f"{method.upper()} {path}: outsider got {signed_in.status_code}")
     return wrong, tried
+
+
+def venue_routes_without_the_gate(routers_or_routes) -> list[str]:
+    """Looks at the dependencies each /venues/{venue_id}/... route declares itself.
+
+    A route must depend on the gate (venue_scope), and must NOT depend directly on get_db or
+    require_session: the gate already uses them, and a route that takes the raw database
+    session could read any venue's rows. Returns the routes that break the rule.
+    """
+    from app.api.venue_gate import venue_scope
+    from app.db import get_db
+
+    problems = []
+    for route in routers_or_routes:
+        calls = [d.call for d in route.dependant.dependencies]
+        label = f"{sorted(route.methods)[0]} {route.path}"
+        if venue_scope not in calls:
+            problems.append(f"{label}: does not use the gate")
+        if get_db in calls:
+            problems.append(f"{label}: takes the raw database session")
+    return problems
+
+
+def api_routes_under_a_venue(app: FastAPI) -> list:
+    """Every real route whose address starts with /venues/{venue_id} (the address inside the
+    router, without the /api prefix that main.py adds)."""
+    from fastapi.routing import APIRoute
+
+    found = []
+
+    def walk(routes):
+        for route in routes:
+            inner = getattr(route, "original_router", None)  # FastAPI wraps included routers
+            if inner is not None:
+                walk(inner.routes)
+            elif isinstance(route, APIRoute) and route.path.startswith("/venues/{venue_id}"):
+                found.append(route)
+
+    walk(app.router.routes)
+    return found
