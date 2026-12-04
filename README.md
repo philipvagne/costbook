@@ -57,6 +57,16 @@ You should see "Costbook", a language switch (Svenska / English) and two lines s
 
 The back end tests use the `costbook_test` database, never `costbook`.
 
+### If the API will not start: "address already in use" (port 8000)
+
+The API runs with `--reload`, which starts a reloader and a worker. If a terminal is closed the wrong way, the worker can survive and keep port 8000 busy, and the next start fails. The page may also keep answering with old code.
+
+```bash
+./scripts/stop-api.sh
+```
+
+It finds what is listening on port 8000 and stops it if it is a Python process (the API), then says "Port 8000 is free." Start the API again afterwards. It leaves anything that is not Python alone and tells you what it is. For another port: `./scripts/stop-api.sh 8001`.
+
 ### If the database is not running
 
 Symptoms: `start-api.sh` prints "Cannot reach the database", or the page says the database is not responding.
