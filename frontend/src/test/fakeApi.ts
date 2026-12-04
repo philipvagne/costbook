@@ -35,3 +35,8 @@ export const ME = {
   venues: [],
   csrf_token: 'csrf-123',
 }
+
+export const ME_WITH_VENUE = {
+  ...ME,
+  venues: [{ id: 'v1', name: 'Baren', role: 'owner' }],
+}

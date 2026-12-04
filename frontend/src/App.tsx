@@ -2,9 +2,11 @@ import { Route, Routes } from 'react-router-dom'
 import AppShell from './components/AppShell'
 import RequireAuth from './components/RequireAuth'
 import StatusPage from './components/StatusPage'
-import HomePage from './pages/HomePage'
 import LoginPage from './pages/LoginPage'
 import NotFoundPage from './pages/NotFoundPage'
+import StartPage from './pages/StartPage'
+import VenuePage from './pages/VenuePage'
+import WelcomePage from './pages/WelcomePage'
 import VerifyPage from './pages/VerifyPage'
 
 // The route table: which address shows which page. AppShell (header) wraps all of them;
@@ -17,7 +19,9 @@ function App() {
         <Route path="/login/verify" element={<VerifyPage />} />
         <Route path="/status" element={<StatusPage />} />
         <Route element={<RequireAuth />}>
-          <Route path="/" element={<HomePage />} />
+          <Route path="/" element={<StartPage />} />
+          <Route path="/welcome" element={<WelcomePage />} />
+          <Route path="/v/:venueId" element={<VenuePage />} />
         </Route>
         <Route path="*" element={<NotFoundPage />} />
       </Route>

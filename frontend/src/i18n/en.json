@@ -35,10 +35,6 @@
     "signingIn": "Signing in …",
     "askAgain": "Ask for a new link"
   },
-  "home": {
-    "welcome": "Welcome!",
-    "noVenues": "You have no places yet. Here you will be able to add your café, bar or bakery."
-  },
   "notFound": {
     "title": "Page not found",
     "text": "We cannot find this page.",
@@ -53,6 +49,19 @@
     "csrf_failed": "Something changed in your sign-in. Please try again.",
     "not_found": "We cannot find what you are looking for.",
     "network": "We cannot reach the server right now. Check your connection and try again.",
-    "unknown": "Something went wrong. Please try again in a moment."
+    "unknown": "Something went wrong. Please try again in a moment.",
+    "invalid_venue_name": "Enter a name between 1 and 100 characters."
+  },
+  "welcome": {
+    "title": "Welcome! What is your place called?",
+    "intro": "Type the name of your bar, café or bakery. You cannot add more places yet.",
+    "nameLabel": "Name of the place",
+    "namePlaceholder": "For example The Corner Bar",
+    "create": "Create",
+    "creating": "Creating …"
+  },
+  "venue": {
+    "loading": "Loading your place …",
+    "hello": "Soon you will be able to add ingredients and see what each portion costs."
   }
 }

@@ -28,7 +28,7 @@ describe('protected pages', () => {
   it('shows the start page and the email when signed in', async () => {
     fakeApi(SIGNED_IN)
     renderApp('/')
-    expect(await screen.findByText('Välkommen!')).toBeInTheDocument()
+    expect(await screen.findByText('Välkommen! Vad heter ditt ställe?')).toBeInTheDocument()
     expect(screen.getByText('anna@example.com')).toBeInTheDocument()
   })
 
@@ -100,7 +100,7 @@ describe('login page', () => {
   it('sends someone who is already signed in to the start page', async () => {
     fakeApi(SIGNED_IN)
     renderApp('/login')
-    expect(await screen.findByText('Välkommen!')).toBeInTheDocument()
+    expect(await screen.findByText('Välkommen! Vad heter ditt ställe?')).toBeInTheDocument()
   })
 })
 
@@ -115,7 +115,7 @@ describe('verify page', () => {
     expect(requests.filter((r) => r.method === 'POST')).toHaveLength(0)
 
     fireEvent.click(button)
-    expect(await screen.findByText('Välkommen!')).toBeInTheDocument()
+    expect(await screen.findByText('Välkommen! Vad heter ditt ställe?')).toBeInTheDocument()
     const post = requests.find((r) => r.method === 'POST')!
     expect(await post.json()).toEqual({ token: 'secret-token' })
   })
@@ -130,7 +130,7 @@ describe('verify page', () => {
       expect(screen.getByTestId('address')).toHaveTextContent(/^\/login\/verify$/),
     )
     fireEvent.click(await screen.findByRole('button', { name: 'Logga in' }))
-    await screen.findByText('Välkommen!')
+    await screen.findByText('Välkommen! Vad heter ditt ställe?')
     const post = requests.find((r) => r.method === 'POST')!
     expect(await post.json()).toEqual({ token: 'secret-token' })
   })

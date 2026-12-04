@@ -35,10 +35,6 @@
     "signingIn": "Loggar in …",
     "askAgain": "Be om en ny länk"
   },
-  "home": {
-    "welcome": "Välkommen!",
-    "noVenues": "Du har inga ställen ännu. Här kommer du kunna lägga till ditt café, din bar eller ditt bageri."
-  },
   "notFound": {
     "title": "Sidan finns inte",
     "text": "Vi hittar inte den här sidan.",
@@ -53,6 +49,19 @@
     "csrf_failed": "Något har ändrats i din inloggning. Försök igen.",
     "not_found": "Vi hittar inte det du letar efter.",
     "network": "Vi kan inte nå servern just nu. Kontrollera anslutningen och försök igen.",
-    "unknown": "Något gick fel. Försök igen om en stund."
+    "unknown": "Något gick fel. Försök igen om en stund.",
+    "invalid_venue_name": "Skriv ett namn på mellan 1 och 100 tecken."
+  },
+  "welcome": {
+    "title": "Välkommen! Vad heter ditt ställe?",
+    "intro": "Skriv namnet på din bar, ditt café eller ditt bageri. Du kan inte lägga till fler ställen ännu.",
+    "nameLabel": "Namn på stället",
+    "namePlaceholder": "Till exempel Baren på hörnet",
+    "create": "Skapa",
+    "creating": "Skapar …"
+  },
+  "venue": {
+    "loading": "Hämtar ditt ställe …",
+    "hello": "Här kommer du snart kunna lägga in ingredienser och räkna ut vad varje portion kostar."
   }
 }
