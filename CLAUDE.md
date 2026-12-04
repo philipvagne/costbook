@@ -100,7 +100,7 @@ Keep this section up to date as the project grows. Shell is Git Bash on Windows;
 which window to use (Git Bash, pgAdmin, browser), the exact command, what the result
 should look like, and what to do if it doesn't. Don't use <placeholders> where a value
 can be copied from earlier output; tell me where to find it. Keep it to the checks that
-need a human, and say which are optional.
+need a human, and say which are optional. Cookie files saved by curl go in `/tmp/` (for example `curl -c /tmp/anna-cookies.txt`), never in the repo folder, and the steps must end by deleting them.
 
 **Always stop and ask the developer before:** adding a dependency (Python or npm); changing the plan or the data model beyond what the plan says; any security design change (sessions, cookies, CSRF, token handling, login rules, tenant scoping); deleting files; anything touching deployment, CI secrets, `.env` or other secrets. Approval for one of these does not carry over to the next.
 

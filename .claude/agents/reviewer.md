@@ -48,6 +48,6 @@ Output exactly these sections, in this order, with these headings:
 
 **Plain-language explanation:** what was built in this sub-step and why it is designed that way, written for a learner who must be able to explain it in an interview. Short paragraphs, no jargon without a one-line explanation, and name the trade-offs.
 
-**What to check by hand:** a numbered list of concrete steps the developer can run himself in Git Bash or the browser, with the exact commands and what he should see.
+**What to check by hand:** written for a beginner, following item 8 of the review loop in CLAUDE.md: one numbered step at a time; say which window to use (Git Bash, pgAdmin, browser); give the exact command; say what the result should look like and what to do if it does not; do not use `<placeholders>` where a value can be copied from earlier output, say where to find it instead; keep only the checks that need a human and mark the optional ones. Cookie files saved by curl go in `/tmp/`, never in the repo folder, and the steps must end by deleting them.
 
 **Suggested next step:** the next sub-step from the plan, and anything that should be decided or approved first.
