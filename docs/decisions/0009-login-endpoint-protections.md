@@ -3,7 +3,6 @@
 **Context:** `POST /api/auth/email/request` and `/email/verify` are used before a session exists, so they cannot use a CSRF token. The M1 plan (section 3) says they "check the Origin header instead" but not what happens in the edge cases, and the email rate limits have side effects worth writing down.
 
 **Choices made in M1.2:**
-
 1. **Origin check.** A browser always sends an `Origin` header on a cross-site POST, so a forged request from another website is refused (403 `origin_not_allowed`). A request with **no** `Origin` header is allowed: it cannot come from a browser's cross-site request, and tools such as curl and the automated tests send none. `Origin: null` is refused.
 2. **Extra development origins.** Only when `APP_ENV=development`, `http://localhost:8000` and `http://127.0.0.1:8000` are also allowed, so the API's own `/docs` page can be used for trying things by hand. In production only `APP_BASE_URL` is allowed (tested).
 3. **One rate limit: 5 links per email address per hour**, counting only links that were created. A refused request is answered exactly like a successful one (202), so the form reveals nothing. The check is "count, then insert", which is not atomic, so parallel requests can overshoot the limit by a few. That is accepted.
