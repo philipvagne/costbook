@@ -28,9 +28,9 @@ async function fetchMe(): Promise<Me | null> {
 
 export function useMe() {
   // retry: false because "not signed in" is an answer, and a real failure should show at once.
-  // staleTime: several components ask for "me". Without it, every component that appears
-  // (each new page) would send its own request. We ask again explicitly when it matters
-  // (after login, logout and a refused CSRF check).
+  // staleTime: an answer younger than 30 seconds is reused when a new page asks for it, instead
+  // of being fetched again. We ask again explicitly when it matters (after login, logout and a
+  // refused CSRF check).
   return useQuery({ queryKey: ['me'], queryFn: fetchMe, retry: false, staleTime: 30_000 })
 }
 

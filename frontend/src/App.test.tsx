@@ -177,6 +177,7 @@ describe('signing out', () => {
     // Behaviour, not a count: after the refused logout, who-is-signed-in was asked again.
     await waitFor(() => {
       const logoutAt = requests.findIndex((r) => r.url.endsWith('/api/auth/logout'))
+      expect(logoutAt).toBeGreaterThanOrEqual(0) // the logout request really happened
       const askedAfter = requests
         .slice(logoutAt + 1)
         .some((r) => r.method === 'GET' && r.url.endsWith('/api/auth/me'))
