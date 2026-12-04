@@ -3,6 +3,8 @@
 Status: **approved 2026-12-03** (with the decisions in section 10). Work proceeds one sub-step at a time, with a stop for review after each.
 Source: `docs/PROJECT_PLAN.md` (M1 row and "Login options") and `CLAUDE.md` (security rules).
 
+**Status: M1 is done (2026-12-04).** Evidence is in the section "M1 completion" at the end of this file.
+
 **M1 is done when** (from the plan): Google sign-in and email link both work, accounts with the same email merge, the venue-scoping helper exists, and the isolation tests pass. I add: CI is green, every new screen has Swedish and English text with loading, empty and error states, and no login token is ever stored in JavaScript-readable storage.
 
 ---
@@ -268,3 +270,20 @@ For real users later: switch the consent screen to **In production**. With these
 | Postgres row-level security | Not now. Recorded as a candidate hardening step for M7 in `docs/decisions/0006-row-level-security-candidate.md` |
 | `openapi-fetch` | Yes (added in M1.4) |
 | Dependencies | `react-router-dom`, `openapi-fetch`, `authlib` approved. `itsdangerous` open: decide at M1.6 (section 7) |
+
+## M1 completion (2026-12-04)
+
+| "Done when" item | Evidence |
+|---|---|
+| Google sign-in works | Developer's hand check passed with a real Google account; claim, nonce, audience, issuer and expiry checks are unit-tested (`tests/test_google_login.py`) |
+| Email link works | Hand checks passed (M1.2, M1.4); service, API and concurrency tests |
+| Same email is the same account | Hand check passed (one `users` row, one Google identity); tests for both orders |
+| Venue-scoping helper exists and isolation tests pass | `VenueScope`, the gate, guard tests, and isolation tests on every venue route (decision 0010) |
+| Every new screen has Swedish and English text with loading, empty and error states | sv/en key-parity test; screen tests for loading, error and not-found states |
+| No login token in JavaScript-readable storage | Hand check passed (Local Storage empty, session cookie HttpOnly, no `google_login` cookie left); the CSRF value is kept in memory only |
+| Tests pass | `./scripts/check-all.sh`: 212 back end, 32 front end, 0 skipped at the time of writing |
+| CI is green | **Not verified by me**: CI runs on GitHub after you push. Please confirm the latest run. |
+
+M1.7 (hardening and write-up), item by item: production guards (`COOKIE_SECURE`, console sender, partial Google settings) are start-up checks with tests; decision notes 0007 to 0011 exist; `.env.example` is up to date; the README has start-up, tests and troubleshooting. The "Commands" list in CLAUDE.md is yours to edit (it does not yet list `./scripts/stop-api.sh`). The manual checklist was covered by your hand checks, except "a request without the CSRF header is refused" and "user A cannot open user B's venue address", which are covered by automated tests only (optional hand checks were offered).
+
+Carried forward: the "Carry into M2" list above, the M7 checklist and the M6 lists in `docs/PROJECT_PLAN.md`.

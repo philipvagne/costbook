@@ -170,7 +170,7 @@ Each milestone includes **both** the API and the screens, with Swedish and Engli
 | # | Milestone | Done when |
 |---|---|---|
 | M0 (**done**) | Repo, tooling, CI, Dockerfiles + Docker Compose (verified in CI), empty API + empty React app talking to each other, i18n set up, generated API types, secret scanning, CLAUDE.md | Starting the API and the front end locally (native PostgreSQL) shows a page that loads data from the API in both languages; CI is green and builds the Docker images; one test passes in each part |
-| M1 | Login and venues | Google sign-in and email link both work, same-email accounts merge, tenant helper exists, isolation tests pass |
+| M1 (**done**, 2026-12-04) | Login and venues | Google sign-in and email link both work, same-email accounts merge, tenant helper exists, isolation tests pass |
 | M2 | Ingredients, units, price history | Add/edit by hand, unit families and conversions tested, history shown |
 | M3 | Invoices | Manual line entry first, then upload + extraction (fake first, then real), shared review screen, match memory |
 | M4 | Products and costing | Manual product builder with portions, cost per portion, recompute on price change, "what changed" view |
@@ -188,6 +188,10 @@ Each milestone includes **both** the API and the screens, with Swedish and Engli
 - Send `Referrer-Policy: no-referrer` as a real header from the proxy as well (M1.4 only uses a meta tag and the dev-server header).
 - Consider PostgreSQL row-level security as a second tenant-isolation layer (decisions/0006).
 - Production settings: `APP_ENV=production`, `COOKIE_SECURE=true`, a real email sender (decisions/0008).
+
+### M6: friendly failures
+
+A database error during Google sign-in (inside the callback) must end on a friendly login page, not on raw JSON. Today only Google-side failures are caught (see `google_callback` in `app/api/auth.py`). Check the other redirect-style routes too.
 
 ### M6: UI wording to review
 
