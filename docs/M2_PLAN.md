@@ -1,0 +1,144 @@
+# M2 plan: ingredients, units, price history
+
+Status: **proposal, waiting for your review. No feature code has been written.**
+Everything below follows `CLAUDE.md` and `docs/PROJECT_PLAN.md`. Where I had to choose, I say so and give a recommendation; the choices that are yours are collected in section 9.
+
+**M2 is done when** (from the plan): ingredients can be added and edited by hand, unit families and conversions are tested, and price history is shown. I add: the "Carry into M2" items are done first, every new route has a "second venue gets 404" test, every new screen has Swedish and English text with loading, empty and error states, no money or quantity is ever a float, and `./scripts/check-all.sh` passes.
+
+---
+
+## 1. What M2 does and does not include
+
+**In M2:** a venue's list of ingredients; for each ingredient a unit family and a **price history** (what it cost, when, per what pack); the cost per base unit worked out by the API; screens to list, add, edit and archive ingredients and to add prices.
+
+**Not in M2 (so you can hold me to it):**
+- Invoices, upload and AI (M3). CLAUDE.md says every kind of data needs a manual path *and* an upload path. For ingredient prices the upload path **is** invoice import in M3, so M2 builds the manual path and the table the upload path will fill (`source` on each price row).
+- Products, portions, cost per portion, moms (M4). Moms never appears in M2: every price is entered **ex moms**, and the screens say so.
+- The "what changed" view (M4). M2 only lists the history.
+- Weight ↔ volume conversion, waste yield, sub-recipes, several suppliers per ingredient (all on the plan's "Next" list).
+
+## 2. Carry into M2 (first, before the first real table)
+
+From the independent review of M1.3. These are step **M2.0**, done and reviewed before any ingredient table exists. Items 1 to 4 are about the helper, so they are built and proven with the test-only table in `tests/probe.py`, and the real tables then inherit them.
+
+| # | What | How it is proved |
+|---|---|---|
+| 1 | **References between venue tables stay inside one venue.** Design: a *composite* foreign key `(venue_id, other_id)` to `(venue_id, id)` of the other table, so the **database** refuses a cross-venue reference, whatever the code does. Needs a unique `(venue_id, id)` on the referenced table. | A test makes two probe tables, tries a cross-venue reference and expects refusal. A **guard test** walks all tables: any foreign key from one `VenueOwned` table to another must include `venue_id` (so a future table cannot forget). A companion test shows the guard can fail. |
+| 2 | **`venue_id` cannot change** once a row is saved (a SQLAlchemy check on the column). | Test: changing it on a saved row raises. |
+| 3 | **`VenueScope.delete`** (checks the row is in this venue), plus tests for `commit`, and for a refused `add` leaving nothing behind (the deferred reviewer item). | Tests for each, with mutation checks. |
+| 4 | **Route-gate test:** fails if any `/venues/{venue_id}/...` route depends directly on `get_db` instead of the gate (inspects each route's dependencies). | A companion test with a route that does it wrong shows the guard can fail. |
+| 5 | **Role helper:** built together with the first role-limited action, not before. M2 has no role-limited action (owners only), so this stays open and is noted. | n/a |
+| 5b | **Front end:** a 401 from any data request must invalidate the `['me']` query so the app drops to the login page (today only `csrf_failed` on logout does). It is built with the first data screens, in M2.5. | Screen test: a 401 from the ingredients request ends on the login page. |
+
+Why composite foreign keys: "check the venue in code" works until someone forgets; a database constraint cannot be forgotten. The cost is that the id of a venue-owned row is only unique together with its venue for the purposes of references, which is a small, visible addition to each such table.
+
+## 3. Money, quantity and unit rules (from CLAUDE.md, applied)
+
+- **No float anywhere.** Python `Decimal`, PostgreSQL `NUMERIC`, and **strings** over the API. No arithmetic in the front end: it shows the strings the API gives it (with a comma for Swedish) and does not turn them into numbers.
+- **Unit families:** `volume` (base unit **ml**), `weight` (**g**), `count` (**piece**). An ingredient has exactly one family, fixed when it is created.
+- **Friendly units** the person can type, each with an exact factor to the base unit:
+
+  | Family | Units | Factor to base |
+  |---|---|---|
+  | volume | ml, cl, dl, l | 1, 10, 100, 1000 |
+  | weight | g, kg | 1, 1000 |
+  | count | piece | 1 |
+
+  All factors are whole numbers, so conversion is exact in `Decimal`.
+- **Conversion only inside a family.** `to_base(quantity, unit)` and the price helpers raise a clear error if a unit does not belong to the ingredient's family. There is no code path from weight to volume (known limitation, shown in the UI where it matters, and on the "Next" list).
+- **Cost per base unit** = `price ÷ (packs × size_per_pack × factor)`: the plan's pack formula, e.g. "24 × 33 cl for 312.00 kr" is `312.00 ÷ (24 × 33 × 10) = 0.0393939… kr per ml`.
+- **Precision and rounding:** the cost per base unit is stored with 10 decimals (`NUMERIC(20,10)`), rounded **half up** once, when it is first calculated. The price paid is stored as typed (`NUMERIC(14,4)`). Nothing is rounded again later. Display rounding (for example to 2 decimals) happens only where a total is shown, in M4, in one place. A test table pins the exact results.
+- **Currency:** SEK only, not stored per row (a note in the plan's "Next"; if it ever changes, a migration adds the column).
+- **Input:** price and quantities arrive as strings. The API accepts `12.50` and `12,50` (comma is how Swedes type it), refuses anything with spaces inside or two separators, refuses zero and negative values and absurdly large ones, and answers with a clear error code.
+
+## 4. Data model
+
+Both tables are venue-owned (inherit `VenueOwned`), created by one Alembic migration `0004_...`.
+
+**`ingredients`**
+- `id` (uuid), `venue_id`, `name` (text, trimmed, 1 to 100 characters), `unit_family` (`volume`/`weight`/`count`, with a CHECK constraint), `archived_at` (nullable timestamp), `created_at`.
+- Unique `(venue_id, id)` (for the composite foreign key above).
+- Unique name per venue, case-insensitive, among non-archived ingredients (a partial unique index on `(venue_id, lower(name)) where archived_at is null`). See question 2.
+
+**`ingredient_prices`** (the history: append-only in spirit, see question 4)
+- `id`, `venue_id`, `ingredient_id` (composite foreign key `(venue_id, ingredient_id)` to `ingredients(venue_id, id)`).
+- What the person typed, kept so the history is understandable: `price` (total paid, ex moms), `packs` (how many packs, a whole number, default 1), `pack_size` (amount per pack, `NUMERIC`), `pack_unit` (the friendly unit), so "24 × 33 cl for 312 kr" is `price 312, packs 24, pack_size 33, unit cl`.
+- What the API worked out: `cost_per_base_unit` (`NUMERIC(20,10)`, CHECK > 0).
+- `effective_on` (date: the invoice or price date, default today, not in the future), `source` (`manual` now; M3 adds `invoice` and a reference to the invoice line), `created_by` (user id), `created_at`.
+- CHECK constraints for positive price, packs and size. An index on `(ingredient_id, effective_on desc, created_at desc)` for "current price".
+- The **current price** of an ingredient is its row with the latest `effective_on` (ties: latest `created_at`). Stored cost per base unit never changes if the conversion table changes later.
+
+Deliberately not in M2: supplier, moms rate, brand/size variants, stock.
+
+## 5. API (OpenAPI is the contract; types are generated)
+
+All under `/api/venues/{venue_id}/...` and therefore behind the gate (404 for non-members) and the CSRF rule for every changing request.
+
+| Route | What |
+|---|---|
+| `GET /api/units` | The families and friendly units with their families (so the front end never hard-codes the list). Needs sign-in only. |
+| `GET /ingredients` | The venue's ingredients (non-archived by default; `?include_archived=true`), each with its current price: cost per base unit, and the same shown per litre / kilogram / piece as exact strings, plus date. Ingredients with no price yet are included and marked. |
+| `POST /ingredients` | Create (name, unit family), optionally with a first price in the same request, saved together or not at all. |
+| `GET /ingredients/{id}` | One ingredient with its **full price history**, newest first. |
+| `PATCH /ingredients/{id}` | Rename, or archive / restore. The unit family cannot be changed (see question 3). |
+| `POST /ingredients/{id}/prices` | Add a price (price, packs, pack size, unit, date). The API checks the unit is in the ingredient's family and calculates the cost per base unit. |
+| `DELETE /ingredients/{id}/prices/{price_id}` | Remove a mistaken price (see question 4). |
+
+Error codes (all in the one `{"detail":{"code": ...}}` shape, each with a Swedish and English sentence): `invalid_ingredient_name`, `duplicate_ingredient_name`, `invalid_amount`, `unit_not_in_family`, `date_in_future`, `not_found` (also for another venue's ids, always 404).
+
+Tests for every route: the happy path, each error code, and **a second venue gets 404** (also for an ingredient id from another venue used inside the first venue's URL, and for a price id that belongs to another ingredient). The existing guard that walks every `/venues/{venue_id}/...` route covers the gate automatically.
+
+## 6. Front end
+
+New pages inside the venue, linked from the venue home page and a small menu:
+
+- **`/v/:venueId/ingredients`** (list). Loading, empty ("You have no ingredients yet. Add your first one." with the add button), error with retry. Each row: name, unit family in words, current cost shown per litre / kg / piece and the date, or "No price yet". Archived ones are hidden behind a "show archived" switch.
+- **Add ingredient** (a form on the same page or its own route): name, family (a plain choice: "Liquid", "Weight", "Count"), optional first price.
+- **`/v/:venueId/ingredients/:id`** (detail): name (editable), archive/restore, the **price history table** (date, what was typed such as "24 × 33 cl for 312.00 kr", cost per litre/kg/piece), an **add price** form, a delete button with a confirmation for a mistaken price. A visible note: "No weight to volume conversion yet" where a person might expect it.
+- The result of a saved price is shown **after saving** ("= 39.39 kr per litre", worked out by the API). There is no live preview while typing, because that would need maths in the front end (question 6).
+- Rules as before: one data-fetching place per screen, no hard-coded text (every string in `sv.json` and `en.json`, with a parity test), labelled inputs, keyboard use, errors announced, the 401 rule from section 2.
+- Swedish decimal comma: the form accepts both and shows the API's strings with a comma in Swedish.
+
+## 7. Steps, in order, each ending with something you can check
+
+I stop at the end of every step for your review, run `./scripts/check-all.sh` and the reviewer, and give you beginner-style hand checks.
+
+| Step | What | You can check |
+|---|---|---|
+| **M2.0** | **Carry-over items 1 to 4** (section 2): composite-reference guard, immutable `venue_id`, `VenueScope.delete` and its tests, the route-gate dependency test, each with a companion test and a mutation check. No business table yet. | `./scripts/check-all.sh`; I show each guard failing on purpose |
+| **M2.1** | **Units and cost maths** (`app/units.py`), pure Python, no database: families, factors, `to_base`, `cost_per_base_unit`, parsing of typed amounts (comma, bad input), rounding rule. | The test table (exact expected values such as the 24 × 33 cl example); a 3-line command to try your own numbers |
+| **M2.2** | **Tables:** migration `0004`, models, constraints, composite foreign key, partial unique name index; model/migration agreement test and constraint tests (database refuses bad rows). | `alembic upgrade head`; look at the tables and constraints in pgAdmin; try a bad insert and see it refused |
+| **M2.3** | **API:** the routes in section 5, error codes, "second venue gets 404" tests, regenerated front-end types. | `/docs` page and `curl` with a cookie file in `/tmp`: create an ingredient, add prices, read the history, try another venue's id |
+| **M2.4** | **Front end: ingredient list and add** (states, i18n, tests). | In the browser: empty state, add an ingredient, see it in the list; language switch |
+| **M2.5** | **Front end: detail, price history, add/delete price, archive**, the 401 rule, tests. | In the browser: add three prices on different dates, see the history, delete a mistaken one; sign out in another tab and see the app fall to the login page |
+| **M2.6** | **Hardening and write-up:** decision notes (composite keys, price storage and rounding, units), README, plan marked done, manual checklist. | `./scripts/check-all.sh`, CI green, short manual list |
+
+## 8. New dependencies (for your approval)
+
+**None planned.** `Decimal` is in Python's standard library, `NUMERIC` is PostgreSQL, and the units table is a few lines of our own code. No new npm packages: forms, tables and fetching use what is already there. If a step turns out to need one, I stop and ask first (for example, property-based tests with `hypothesis` would be nice for the unit maths, but are **not** needed; I would use tables of exact examples instead).
+
+## 9. Questions for you (each with my recommendation)
+
+1. **Bar and kitchen buying habits (yours to answer, I do not want to guess).** How do your venues actually buy? Examples I am unsure about: cases ("24 × 33 cl"), kegs and bag-in-box (30 l), spirits by 70 cl or 1 l, produce by the kilo or by the crate, and **deposit (pant)** on bottles and kegs. My plan treats pant as *not part of the ingredient cost* (you enter the price without it). Is that right for how you think about cost? Are there units a bar uses that I have left out (for example "dussin" = 12, "box", "bunch")? M2 supports only ml/cl/dl/l, g/kg and piece; I would add more units only on your word.
+2. **Names:** unique per venue ignoring upper/lower case, among non-archived ingredients (so "Lime" and "lime" cannot both exist, but you can re-create an archived one). Recommended. Alternative: allow duplicates (simpler, but confusing in M3 matching).
+3. **Can the unit family change later?** Recommended: **no**, it is fixed at creation (changing it would silently invalidate every price and, later, every product using it). To fix a mistake, archive and create again. Alternative: allow it only while the ingredient has no prices.
+4. **Correcting a wrong price.** Recommended: **allow deleting a price row** (with a confirmation), and never editing one: a correction is "delete and add again". The history stays honest because every row shows when it was entered. Alternative: strictly append-only (a mistaken price stays forever and needs a newer price to replace it).
+5. **Dates:** default today, past dates allowed (you may enter an old invoice), **future dates refused**. Recommended.
+6. **Live preview of the cost while typing?** Recommended **no** in M2 (rule: no money maths in the front end). If you want it, it needs a small API endpoint that only calculates (no saving), which is a design addition for you to approve.
+7. **Which unit to show prices in.** Recommended: per **litre / kilogram / piece** everywhere in M2 (what price lists use). Bars also think "per cl" or "per 4 cl shot", but that is a product-level question for M4. Agree?
+8. **Archive instead of delete for ingredients.** Recommended: archive only, never delete, because products (M4) and invoice matches (M3) will refer to ingredients. Agree?
+9. **Both-path rule:** you accept that, for ingredient prices, the "upload path" is the invoice import in M3 and M2 delivers only the manual path plus the table the upload path will fill?
+
+## 10. Risks
+
+- **Rounding surprises.** Anything that rounds twice will drift from invoices by a few öre. Mitigation: round once (10 decimals, half up), store the result, pin it with exact-value tests, decide display rounding only in M4.
+- **Composite foreign keys are unusual** for a beginner and add a column to every venue table. Mitigation: a short decision note, a guard test that explains itself when it fails, and the same pattern for every table, so it becomes routine.
+- **Wrong assumptions about how bars buy** (question 1). Mitigation: you answer before M2.1, not after.
+- **Decimal comma input** is easy to get subtly wrong (`1.234` could mean one thousand or 1.234). Mitigation: accept a single separator only, refuse anything ambiguous with a clear message, and test the edge cases.
+- **Price history can grow**; the list shows the current price with one indexed query per page, and the detail page lists history for one ingredient only. Fine at this size.
+- **Scope creep toward products and invoices.** Mitigation: section 1 lists what is out; anything new goes to the "Next" list in the plan.
+- **Known limitations to show in the UI:** no weight ↔ volume conversion, no waste yield, prices are ex moms, deposits are not included.
+
+## 11. After your review
+
+When you approve (with answers to section 9), I will: set "Current milestone: M2 (docs/M2_PLAN.md)" in `CLAUDE.md` (it is your file, so I will only do it if you ask), then start with **M2.0** and stop after each step.
