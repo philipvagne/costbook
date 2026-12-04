@@ -63,15 +63,17 @@ def test_get_returns_nothing_for_an_unknown_id(db, two_venues):
 
 def test_list_only_shows_the_venues_own_rows(db, two_venues):
     a, b, *_ = two_venues
-    assert [n.text for n in scope_for(db, a).list(Note)] == ["note in A"]
-    assert [n.text for n in scope_for(db, b).list(Note)] == ["note in B"]
+    assert [n.text for n in scope_for(db, a).list_rows(Note)] == ["note in A"]
+    assert [n.text for n in scope_for(db, b).list_rows(Note)] == ["note in B"]
 
 
 def test_list_with_extra_conditions_is_still_limited_to_the_venue(db, two_venues):
     """A condition that matches the other venue's row must not let it through."""
     a, *_ = two_venues
-    assert scope_for(db, a).list(Note, Note.text == "note in B") == []
-    assert [n.text for n in scope_for(db, a).list(Note, Note.text.like("note%"))] == ["note in A"]
+    assert scope_for(db, a).list_rows(Note, Note.text == "note in B") == []
+    assert [n.text for n in scope_for(db, a).list_rows(Note, Note.text.like("note%"))] == [
+        "note in A"
+    ]
 
 
 def test_list_can_be_ordered(db, two_venues):
@@ -80,7 +82,7 @@ def test_list_can_be_ordered(db, two_venues):
     for text in ["b", "a", "c"]:
         scope.add(Note(text=text))
     db.flush()
-    ordered = scope.list(Note, Note.text.in_(["a", "b", "c"]), order_by=Note.text)
+    ordered = scope.list_rows(Note, Note.text.in_(["a", "b", "c"]), order_by=Note.text)
     assert [n.text for n in ordered] == ["a", "b", "c"]
 
 
@@ -93,8 +95,8 @@ def test_add_puts_the_row_in_the_scopes_venue(db, two_venues):
     scope_for(db, a).add(note)
     db.flush()
     assert note.venue_id == a.id
-    assert "new" in [n.text for n in scope_for(db, a).list(Note)]
-    assert "new" not in [n.text for n in scope_for(db, b).list(Note)]
+    assert "new" in [n.text for n in scope_for(db, a).list_rows(Note)]
+    assert "new" not in [n.text for n in scope_for(db, b).list_rows(Note)]
 
 
 def test_add_accepts_a_row_that_already_names_the_same_venue(db, two_venues):
@@ -108,7 +110,7 @@ def test_add_refuses_a_row_that_names_another_venue(db, two_venues):
     with pytest.raises(ValueError, match="another venue"):
         scope_for(db, a).add(Note(venue_id=b.id, text="smuggled"))
     db.flush()
-    assert "smuggled" not in [n.text for n in scope_for(db, b).list(Note)]
+    assert "smuggled" not in [n.text for n in scope_for(db, b).list_rows(Note)]
 
 
 # --- Only venue tables are accepted ----------------------------------------------------
@@ -120,11 +122,11 @@ def test_the_scope_refuses_tables_that_are_not_venue_data(db, two_venues):
     with pytest.raises(TypeError, match="not a venue table"):
         scope.get(User, uuid.uuid4())
     with pytest.raises(TypeError, match="not a venue table"):
-        scope.list(Venue)
+        scope.list_rows(Venue)
     with pytest.raises(TypeError, match="not a venue table"):
         scope.add(User(email="x@example.com"))
     with pytest.raises(TypeError, match="not a venue table"):
-        scope.list("ingredients")
+        scope.list_rows("ingredients")
 
 
 def test_the_scope_knows_its_venue_and_role(db, two_venues):

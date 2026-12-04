@@ -31,15 +31,25 @@ METHODS = ("get", "post", "put", "patch", "delete")
 
 
 def venue_routes_that_let_outsiders_in(
-    app: FastAPI, anonymous: TestClient, outsider: TestClient, outsider_me: dict
+    app: FastAPI,
+    anonymous: TestClient,
+    outsider: TestClient,
+    outsider_me: dict,
+    real_venue_id: str,
 ) -> tuple[list[str], int]:
     """Tries every route the API lists under /api/venues/{venue_id}/... as someone who is not
-    allowed in. Returns (routes that wrongly let them in, how many routes were tried).
+    allowed in, using the id of a REAL venue that belongs to somebody else. (A random id would
+    get a 404 from a half-protected route too, which would hide the mistake.)
+    Returns (routes that wrongly let them in, how many routes were tried).
 
     - Not signed in must give 401.
     - Signed in, but not a member of that venue, must give 404 (the same as for a venue that
       does not exist).
     A new venue route that forgets the gate shows up here automatically.
+
+    Limits: routes hidden from the API description (include_in_schema=False) are not seen, and
+    neither are routes that take the venue id somewhere other than the /api/venues/{venue_id}
+    part of the address (for example as a query parameter).
     """
     wrong: list[str] = []
     tried = 0
@@ -47,8 +57,8 @@ def venue_routes_that_let_outsiders_in(
         if not path.startswith(VENUE_ROUTE_PREFIX):
             continue
         # Fill in random ids for {venue_id} and any other {...} part of the address.
-        url = path
-        for part in [p.split("}")[0] for p in path.split("{")[1:]]:
+        url = path.replace("{venue_id}", real_venue_id)
+        for part in [p.split("}")[0] for p in url.split("{")[1:]]:
             url = url.replace("{" + part + "}", str(uuid.uuid4()))
         for method in operations:
             if method not in METHODS:

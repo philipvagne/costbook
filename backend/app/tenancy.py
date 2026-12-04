@@ -53,7 +53,9 @@ class VenueScope:
             select(model).where(model.id == id, model.venue_id == self.venue_id)  # type: ignore[attr-defined]
         ).first()
 
-    def list(self, model: type[VenueOwned], *conditions: Any, order_by: Any = None) -> list[Any]:
+    def list_rows(
+        self, model: type[VenueOwned], *conditions: Any, order_by: Any = None
+    ) -> list[Any]:
         """All rows of this venue, optionally narrowed with extra conditions."""
         _require_venue_owned(model)
         statement = select(model).where(model.venue_id == self.venue_id, *conditions)

@@ -4,7 +4,8 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from app.api.auth import CurrentSession, ErrorResponse, VenueOut, error, require_session
+from app.api.auth import CurrentSession, VenueOut, require_session
+from app.api.errors import ErrorResponse, error
 from app.api.venue_gate import venue_scope
 from app.db import get_db
 from app.models import ROLE_OWNER, Membership, Venue

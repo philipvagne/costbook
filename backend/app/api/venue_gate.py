@@ -4,7 +4,8 @@ from fastapi import Depends
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.auth import CurrentSession, error, require_session
+from app.api.auth import CurrentSession, require_session
+from app.api.errors import error
 from app.db import get_db
 from app.models import Membership, Venue
 from app.tenancy import VenueScope

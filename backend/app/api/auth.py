@@ -2,12 +2,13 @@ import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import auth_service
+from app.api.errors import ErrorResponse, error
 from app.config import Settings, get_settings
 from app.db import get_db
 from app.mail import EmailSender
@@ -21,17 +22,6 @@ CSRF_HEADER = "X-CSRF-Token"
 
 
 # --- Shapes of requests and answers (these become the TypeScript types) ------------------
-
-
-class ApiError(BaseModel):
-    """Errors carry a code, not a sentence. The front end shows the sentence, in the user's
-    language."""
-
-    code: str
-
-
-class ErrorResponse(BaseModel):
-    detail: ApiError
 
 
 class EmailLinkRequest(BaseModel):
@@ -63,10 +53,6 @@ class Me(BaseModel):
     user: UserOut
     venues: list[VenueOut]
     csrf_token: str
-
-
-def error(status_code: int, code: str) -> HTTPException:
-    return HTTPException(status_code=status_code, detail={"code": code})
 
 
 # --- Dependencies ------------------------------------------------------------------------

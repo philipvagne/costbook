@@ -162,8 +162,18 @@ def test_losing_your_membership_closes_the_door_at_once(client, anna, db):
     assert client.get(f"/api/venues/{venue['id']}").status_code == 404
 
 
-def test_a_malformed_venue_id_is_refused(client, anna):
-    assert client.get("/api/venues/not-a-uuid").status_code == 422
+def test_a_malformed_venue_id_is_refused_in_the_common_error_shape(client, anna):
+    response = client.get("/api/venues/not-a-uuid")
+    assert response.status_code == 422
+    assert response.json() == {"detail": {"code": "invalid_request"}}
+
+
+@pytest.mark.parametrize("body", [{}, {"name": 5}, {"name": None}, {"nme": "typo"}, []])
+def test_a_request_body_that_cannot_be_read_gets_the_common_error_shape(client, anna, body, db):
+    response = client.post("/api/venues", json=body, headers=csrf(anna))
+    assert response.status_code == 422
+    assert response.json() == {"detail": {"code": "invalid_request"}}
+    assert count(db, Venue) == 0
 
 
 def test_the_same_person_can_have_several_venues_and_open_each(client, anna):
@@ -177,8 +187,11 @@ def test_the_same_person_can_have_several_venues_and_open_each(client, anna):
 
 
 def test_every_venue_route_keeps_outsiders_out(client, anna, bo_client, bo):
+    annas_venue = create_venue(client, anna, "Anna's")
     anonymous = TestClient(app)
-    wrong, tried = venue_routes_that_let_outsiders_in(app, anonymous, bo_client, bo)
+    wrong, tried = venue_routes_that_let_outsiders_in(
+        app, anonymous, bo_client, bo, annas_venue["id"]
+    )
     assert wrong == []
     assert tried >= 1  # the check really looked at something
 
@@ -197,8 +210,46 @@ def test_the_guard_does_catch_a_venue_route_without_the_gate(
     # Same cookies as the real clients, so "signed in" really is signed in.
     outsider = TestClient(leaky)
     outsider.cookies.set("session", bo_client.cookies["session"])
-    wrong, tried = venue_routes_that_let_outsiders_in(leaky, TestClient(leaky), outsider, bo)
+    wrong, tried = venue_routes_that_let_outsiders_in(
+        leaky, TestClient(leaky), outsider, bo, str(uuid.uuid4())
+    )
 
     assert tried == 1
     assert len(wrong) == 2  # let a signed-out person in, and a signed-in outsider
     assert "GET /api/venues/{venue_id}/ungated" in wrong[0]
+
+
+def test_the_guard_also_catches_a_route_that_is_only_half_protected(
+    client, anna, bo_client, bo, db, settings
+):
+    """A route that checks 'signed in' but not 'member of this venue' answers 404 for a made-up
+    id, so only a REAL venue of somebody else exposes it."""
+    from fastapi import Depends
+
+    from app.api.auth import CurrentSession, require_session
+    from app.api.errors import error
+
+    annas_venue = create_venue(client, anna, "Anna's")
+    half = FastAPI()
+    half.dependency_overrides = {get_db: lambda: db, get_settings: lambda: settings}
+
+    @half.get("/api/venues/{venue_id}/half")
+    def half_protected(
+        venue_id: uuid.UUID, current: CurrentSession = Depends(require_session)
+    ) -> dict:
+        if db.get(Venue, venue_id) is None:
+            raise error(404, "not_found")
+        return {"name": db.get(Venue, venue_id).name}  # forgot to check membership
+
+    outsider = TestClient(half)
+    outsider.cookies.set("session", bo_client.cookies["session"])
+    anonymous = TestClient(half)
+
+    with_random_id, _ = venue_routes_that_let_outsiders_in(
+        half, anonymous, outsider, bo, str(uuid.uuid4())
+    )
+    with_real_id, _ = venue_routes_that_let_outsiders_in(
+        half, anonymous, outsider, bo, annas_venue["id"]
+    )
+    assert with_random_id == []  # a made-up id hides the mistake...
+    assert any("outsider got 200" in problem for problem in with_real_id)  # ...a real one shows it

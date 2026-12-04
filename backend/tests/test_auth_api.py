@@ -41,7 +41,9 @@ def test_something_that_is_not_an_email_is_refused(client, outbox, bad):
 
 
 def test_a_missing_email_field_is_refused(client, outbox):
-    assert client.post("/api/auth/email/request", json={}).status_code == 422
+    response = client.post("/api/auth/email/request", json={})
+    assert response.status_code == 422
+    assert response.json() == {"detail": {"code": "invalid_request"}}
     assert outbox.sent == []
 
 
