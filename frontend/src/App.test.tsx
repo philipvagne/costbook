@@ -174,11 +174,13 @@ describe('signing out', () => {
     renderApp('/')
     fireEvent.click(await screen.findByRole('button', { name: 'Logga ut' }))
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Något har ändrats'))
-    // The first GET /me was the page load; a second one proves the refresh after the refusal.
-    await waitFor(() =>
-      expect(
-        requests.filter((r) => r.method === 'GET' && r.url.endsWith('/api/auth/me')),
-      ).toHaveLength(2),
-    )
+    // Behaviour, not a count: after the refused logout, who-is-signed-in was asked again.
+    await waitFor(() => {
+      const logoutAt = requests.findIndex((r) => r.url.endsWith('/api/auth/logout'))
+      const askedAfter = requests
+        .slice(logoutAt + 1)
+        .some((r) => r.method === 'GET' && r.url.endsWith('/api/auth/me'))
+      expect(askedAfter).toBe(true)
+    })
   })
 })
