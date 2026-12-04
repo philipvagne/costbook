@@ -8,9 +8,10 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
+from app.google_login import GoogleClaims
 from app.mail import EmailSender
-from app.models import LoginToken, User, UserSession
-from app.security import hash_token, new_token
+from app.models import LoginIdentity, LoginToken, User, UserSession
+from app.security import hash_token, new_token, normalize_email
 
 LOGIN_LINK_LIFETIME = timedelta(minutes=15)
 SESSION_LIFETIME = timedelta(days=30)  # fixed: counted from login, not renewed
@@ -84,6 +85,44 @@ def sign_in_with_login_link(db: Session, token: str, now: datetime) -> SignIn:
     session, session_token = create_session(db, user, now)
     db.commit()
     return SignIn(user, session, session_token)
+
+
+def sign_in_with_google(db: Session, claims: GoogleClaims, now: datetime) -> SignIn:
+    """Find or create the person for checked Google claims, and start a session.
+
+    Order matters (docs/M1_PLAN.md, 2b):
+    1. This Google account (its "sub") was seen before: that user. The email may have changed.
+    2. Else the same *verified* email already has an account (for example from an email link):
+       attach the Google account to it. Same email, same account.
+    3. Else a new user.
+    The caller has already refused unverified emails (check_claims).
+    """
+    email = normalize_email(claims.email)  # InvalidEmail if Google sent something odd
+    identity = db.scalars(
+        select(LoginIdentity).where(
+            LoginIdentity.provider == "google", LoginIdentity.subject == claims.subject
+        )
+    ).first()
+    if identity is None:
+        user = find_or_create_user(db, email)
+        # "ON CONFLICT DO NOTHING": two parallel first logins cannot create two identity rows.
+        db.execute(
+            pg_insert(LoginIdentity)
+            .values(user_id=user.id, provider="google", subject=claims.subject)
+            .on_conflict_do_nothing(index_elements=["provider", "subject"])
+        )
+        identity = db.scalars(
+            select(LoginIdentity).where(
+                LoginIdentity.provider == "google", LoginIdentity.subject == claims.subject
+            )
+        ).one()
+    user = db.get(User, identity.user_id)
+    if user.name is None and claims.name:
+        user.name = claims.name[:200]
+    delete_expired(db, now)
+    session, token = create_session(db, user, now)
+    db.commit()
+    return SignIn(user, session, token)
 
 
 def find_or_create_user(db: Session, email: str) -> User:

@@ -1,3 +1,4 @@
+import secrets
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -5,6 +6,7 @@ from fastapi import FastAPI
 
 from app.api import auth, errors, health, venues
 from app.config import get_settings
+from app.google_login import AuthlibGoogleLogin, RedirectCookieOnGoogleRoutes
 from app.mail import build_email_sender, check_startup_settings
 
 
@@ -14,6 +16,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
     check_startup_settings(settings)
     app.state.email_sender = build_email_sender(settings)
+    # Google sign-in exists only when all its settings are present (checked just above).
+    app.state.google = (
+        AuthlibGoogleLogin(settings.google_client_id, settings.google_client_secret)
+        if settings.google_enabled
+        else None
+    )
     yield
 
 
@@ -29,3 +37,12 @@ errors.register(app)
 app.include_router(health.router, prefix="/api")
 app.include_router(auth.router, prefix="/api")
 app.include_router(venues.router, prefix="/api")
+
+# The short-lived cookie Authlib needs during the Google redirect (see google_login.py). With no
+# SESSION_SECRET, Google sign-in is off, and a throwaway secret is used that nothing relies on.
+_settings = get_settings()
+app.add_middleware(
+    RedirectCookieOnGoogleRoutes,
+    secret_key=_settings.session_secret or secrets.token_urlsafe(48),
+    secure=_settings.cookie_secure,
+)

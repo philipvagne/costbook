@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, Request, Response
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -11,6 +12,7 @@ from app import auth_service
 from app.api.errors import ErrorResponse, error
 from app.config import Settings, get_settings
 from app.db import get_db
+from app.google_login import GoogleLogin, GoogleLoginFailed
 from app.mail import EmailSender
 from app.models import Membership, User, UserSession, Venue
 from app.security import InvalidEmail, normalize_email, same_secret
@@ -131,6 +133,21 @@ def build_me(db: Session, current: CurrentSession) -> Me:
     )
 
 
+def get_google(request: Request) -> GoogleLogin | None:
+    """The Google login chosen at start-up, or None when Google sign-in is not set up.
+    (Tests replace this with a fake.)"""
+    return getattr(request.app.state, "google", None)
+
+
+def start_session_cookie(response: Response, signed_in: auth_service.SignIn, settings: Settings):
+    response.set_cookie(
+        value=signed_in.session_token,
+        max_age=int(auth_service.SESSION_LIFETIME.total_seconds()),
+        **cookie_options(settings),
+    )
+    response.headers["Cache-Control"] = "no-store"
+
+
 def cookie_options(settings: Settings) -> dict:
     return {
         "key": session_cookie_name(settings),
@@ -184,12 +201,7 @@ def verify_email_link(
         signed_in = auth_service.sign_in_with_login_link(db, body.token, utcnow())
     except auth_service.InvalidLoginLink:
         raise error(400, "invalid_login_link") from None
-    response.set_cookie(
-        value=signed_in.session_token,
-        max_age=int(auth_service.SESSION_LIFETIME.total_seconds()),
-        **cookie_options(settings),
-    )
-    response.headers["Cache-Control"] = "no-store"
+    start_session_cookie(response, signed_in, settings)
     return build_me(db, CurrentSession(signed_in.session, signed_in.user))
 
 
@@ -218,4 +230,50 @@ def logout(
     auth_service.end_session(db, current.session)
     response = Response(status_code=204)
     response.delete_cookie(**cookie_options(settings))
+    return response
+
+
+# --- Google sign-in ----------------------------------------------------------------------
+# These are plain links the browser follows (not API calls from JavaScript), so they answer
+# with redirects, also on failure: the person always ends up on a page of ours.
+
+
+def back_to_login(settings: Settings, error: str) -> RedirectResponse:
+    return RedirectResponse(f"{settings.app_base_url.rstrip('/')}/login?error={error}")
+
+
+@router.get("/google/login", include_in_schema=False)
+async def google_login(
+    request: Request,
+    settings: Settings = Depends(get_settings),
+    google: GoogleLogin | None = Depends(get_google),
+) -> Response:
+    """Send the browser to Google. The callback address must be the one registered in the
+    Google console (docs/M1_PLAN.md, section 8)."""
+    if google is None:
+        return back_to_login(settings, "google_not_available")
+    callback = f"{settings.app_base_url.rstrip('/')}/api/auth/google/callback"
+    return await google.start(request, callback)
+
+
+@router.get("/google/callback", include_in_schema=False)
+async def google_callback(
+    request: Request,
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+    google: GoogleLogin | None = Depends(get_google),
+) -> Response:
+    """Google sends the person back here. Check the answer, sign them in, go to the app."""
+    if google is None:
+        return back_to_login(settings, "google_not_available")
+    try:
+        claims = await google.finish(request)
+        signed_in = auth_service.sign_in_with_google(db, claims, utcnow())
+    except (GoogleLoginFailed, InvalidEmail):
+        return back_to_login(settings, "google_failed")
+    finally:
+        # The redirect cookie has done its job: delete it, whatever happened.
+        request.session.clear()
+    response = RedirectResponse(f"{settings.app_base_url.rstrip('/')}/")
+    start_session_cookie(response, signed_in, settings)
     return response

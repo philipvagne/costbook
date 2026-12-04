@@ -69,3 +69,38 @@ def test_the_console_sender_prints_only_the_link(capsys):
     printed = capsys.readouterr().out
     assert "http://x/login/verify?token=abc" in printed
     assert "anna@example.com" not in printed  # never log email addresses
+
+
+def test_google_settings_must_come_all_together():
+    for partial in (
+        {"google_client_id": "id"},
+        {"google_client_id": "id", "google_client_secret": "secret"},
+        {"session_secret": "s" * 40},
+    ):
+        with pytest.raises(RuntimeError, match="Google sign-in needs"):
+            check_startup_settings(make_settings(app_env="development", **partial))
+
+
+def test_a_short_session_secret_is_refused():
+    with pytest.raises(RuntimeError, match="SESSION_SECRET is too short"):
+        check_startup_settings(
+            make_settings(
+                app_env="development",
+                google_client_id="id",
+                google_client_secret="secret",  # pragma: allowlist secret
+                session_secret="short",  # pragma: allowlist secret
+            )
+        )
+
+
+def test_google_settings_all_set_or_none_are_fine():
+    check_startup_settings(make_settings(app_env="development"))
+    full = make_settings(
+        app_env="development",
+        google_client_id="id",
+        google_client_secret="secret",  # pragma: allowlist secret
+        session_secret="s" * 40,
+    )
+    check_startup_settings(full)
+    assert full.google_enabled
+    assert not make_settings(app_env="development").google_enabled
