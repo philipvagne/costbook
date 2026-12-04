@@ -11,6 +11,7 @@ from sqlalchemy.exc import IntegrityError
 from app.models import Ingredient, IngredientPrice
 from app.names import clean_name, name_key
 from app.tenancy import VenueChangeError
+from app.units import UNITS
 from tests.test_models import make_user, make_venue
 
 
@@ -43,13 +44,16 @@ def make_price(db, venue, ingredient, **changes) -> IngredientPrice:
     return row
 
 
-def refuses(db, build):
-    """The database must raise IntegrityError for this row. The savepoint keeps the test's
-    transaction usable afterwards."""
-    with pytest.raises(IntegrityError):
+def refuses(db, build, because=None):
+    """The database must raise IntegrityError for this row, and (if given) the error must name
+    the constraint `because`, so a row refused for another reason does not pass by accident.
+    The savepoint keeps the test's transaction usable afterwards."""
+    with pytest.raises(IntegrityError) as caught:
         with db.begin_nested():
             build()
             db.flush()
+    if because:
+        assert because in str(caught.value)
 
 
 # --- Names --------------------------------------------------------------------------------
@@ -82,7 +86,11 @@ def test_the_key_is_updated_when_the_name_is_renamed(db):
 def test_two_live_ingredients_cannot_share_a_name_in_one_venue(db):
     venue = make_venue(db)
     make_ingredient(db, venue, name="Vodka")
-    refuses(db, lambda: db.add(Ingredient(venue_id=venue.id, name=" VODKA", unit_family="volume")))
+    refuses(
+        db,
+        lambda: db.add(Ingredient(venue_id=venue.id, name=" VODKA", unit_family="volume")),
+        because="uq_ingredients_venue_id_name_key",
+    )
 
 
 def test_an_archived_name_can_be_used_again(db):
@@ -100,12 +108,12 @@ def test_another_venue_may_use_the_same_name(db):
 
 def test_the_database_refuses_bad_names_and_families(db):
     venue = make_venue(db)
-    for name, key, family in [
-        ("", "x", "volume"),
-        ("a" * 101, "x", "volume"),
-        (" padded", "x", "volume"),
-        ("Vodka", "", "volume"),
-        ("Vodka", "vodka", "liquid"),
+    for name, key, family, rule in [
+        ("", "x", "volume", "ck_ingredients_name_valid"),
+        ("a" * 101, "x", "volume", "ck_ingredients_name_valid"),
+        (" padded", "x", "volume", "ck_ingredients_name_valid"),
+        ("Vodka", "", "volume", "ck_ingredients_name_key_not_blank"),
+        ("Vodka", "vodka", "liquid", "ck_ingredients_unit_family_valid"),
     ]:
         refuses(
             db,
@@ -116,6 +124,7 @@ def test_the_database_refuses_bad_names_and_families(db):
                 ),
                 {"v": venue.id, "n": n, "k": k, "f": f},
             ),
+            because=rule,
         )
 
 
@@ -135,36 +144,56 @@ def test_a_price_is_saved_exactly_as_decimals(db):
 
 
 @pytest.mark.parametrize(
-    "change",
+    "change, rule",
     [
-        {"price": Decimal("0")},
-        {"price": Decimal("-1")},
-        {"packs": 0},
-        {"packs": -2},
-        {"pack_size": Decimal("0")},
-        {"pack_size": Decimal("-1")},
-        {"cost_per_base_unit": Decimal("0")},
-        {"pack_unit": "oz"},
-        {"pack_unit": "tsk"},
-        {"source": "invoice"},
+        ({"price": Decimal("0")}, "price_positive"),
+        ({"price": Decimal("-1")}, "price_positive"),
+        ({"packs": 0}, "packs_positive"),
+        ({"packs": -2}, "packs_positive"),
+        ({"pack_size": Decimal("0")}, "pack_size_positive"),
+        ({"pack_size": Decimal("-1")}, "pack_size_positive"),
+        ({"cost_per_base_unit": Decimal("0")}, "cost_positive"),
+        ({"pack_unit": "oz"}, "pack_unit_valid"),
+        ({"pack_unit": "tsk"}, "pack_unit_valid"),
+        ({"source": "invoice"}, "source_valid"),
     ],
 )
-def test_the_database_refuses_bad_price_values(db, change):
+def test_the_database_refuses_bad_price_values(db, change, rule):
     venue = make_venue(db)
     ing = make_ingredient(db, venue)
-    refuses(db, lambda: make_price(db, venue, ing, **change))
+    refuses(
+        db, lambda: make_price(db, venue, ing, **change), because=f"ck_ingredient_prices_{rule}"
+    )
+
+
+def test_every_unit_and_family_the_app_knows_is_accepted(db):
+    """The CHECK lists in the database must not drift away from app/units.py."""
+    venue = make_venue(db)
+    for family in ("volume", "weight", "count"):
+        make_ingredient(db, venue, name=f"Thing {family}", family=family)
+    ing = make_ingredient(db, venue, name="Anything")
+    for unit in UNITS:
+        make_price(db, venue, ing, pack_unit=unit)
+
+
+def test_the_app_knows_no_family_the_database_refuses():
+    assert {u.family for u in UNITS.values()} == {"volume", "weight", "count"}
 
 
 def test_a_price_must_have_an_ingredient(db):
     venue = make_venue(db)
     ing = make_ingredient(db, venue)
-    refuses(db, lambda: make_price(db, venue, ing, ingredient_id=None))
+    refuses(db, lambda: make_price(db, venue, ing, ingredient_id=None), because="not-null")
 
 
 def test_a_price_for_an_unknown_ingredient_is_refused(db):
     venue = make_venue(db)
     ing = make_ingredient(db, venue)
-    refuses(db, lambda: make_price(db, venue, ing, ingredient_id=uuid.uuid4()))
+    refuses(
+        db,
+        lambda: make_price(db, venue, ing, ingredient_id=uuid.uuid4()),
+        because="fk_ingredient_prices_venue_id_ingredients",
+    )
 
 
 # --- Prices: the venue rule ---------------------------------------------------------------
@@ -174,7 +203,11 @@ def test_a_price_cannot_point_at_an_ingredient_of_another_venue(db):
     """The real thing: venue A's price row, pointing at venue B's ingredient."""
     a, b = make_venue(db, "A"), make_venue(db, "B")
     ingredient_of_b = make_ingredient(db, b)
-    refuses(db, lambda: make_price(db, a, ingredient_of_b))
+    refuses(
+        db,
+        lambda: make_price(db, a, ingredient_of_b),
+        because="fk_ingredient_prices_venue_id_ingredients",
+    )
 
 
 def test_the_same_price_is_fine_in_the_right_venue(db):
@@ -189,7 +222,7 @@ def test_venue_id_set_through_a_relationship_cannot_move_a_saved_row(db):
     price = make_price(db, a, make_ingredient(db, a))
     ingredient_of_b = make_ingredient(db, b)
     price.ingredient = ingredient_of_b
-    with pytest.raises((VenueChangeError, IntegrityError)):
+    with pytest.raises(VenueChangeError):
         with db.begin_nested():
             db.flush()
     db.rollback()

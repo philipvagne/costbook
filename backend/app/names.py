@@ -16,4 +16,5 @@ def name_key(raw: str) -> str:
     "Å", "å" and a decomposed "A" + ring all give the same key. Done here, not in the
     database, so the result does not depend on the database's language settings (PostgreSQL
     19 here and 16 in CI could otherwise disagree about å, ä, ö)."""
-    return clean_name(raw).casefold()
+    # Normalise again after folding: casefold() can leave text un-normalised (Python docs).
+    return unicodedata.normalize("NFC", clean_name(raw).casefold())

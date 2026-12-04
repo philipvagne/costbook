@@ -158,8 +158,6 @@ class Membership(Base):
 # --- M2: ingredients and their price history ---------------------------------------------------
 # Rules and reasons: docs/M2_PLAN.md section 4 and decision 0012 (composite foreign keys).
 
-UNIT_FAMILIES = ("volume", "weight", "count")
-UNITS = ("ml", "cl", "dl", "l", "g", "kg", "piece")  # same list as app/units.py (tested)
 PRICE_SOURCE_MANUAL = "manual"
 
 
