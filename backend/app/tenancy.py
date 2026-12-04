@@ -12,8 +12,8 @@ Who may enter a venue at all is decided before this, by the gate in app/api/venu
 import uuid
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import ForeignKey, select
-from sqlalchemy.orm import Mapped, Session, mapped_column
+from sqlalchemy import ForeignKey, event, select
+from sqlalchemy.orm import Mapped, Mapper, Session, attributes, mapped_column
 
 if TYPE_CHECKING:  # only for the type hints; importing models here would be circular
     from app.models import Venue
@@ -71,8 +71,34 @@ class VenueScope:
         row.venue_id = self.venue_id
         self._db.add(row)
 
+    def delete(self, row: VenueOwned) -> None:
+        """Delete a row of this venue. A row of another venue is refused, like in add()."""
+        _require_venue_owned(type(row))
+        if row.venue_id != self.venue_id:
+            raise ValueError("This row belongs to another venue")
+        self._db.delete(row)
+
     def commit(self) -> None:
         self._db.commit()
+
+
+class VenueChangeError(ValueError):
+    """Someone tried to move a saved row to another venue."""
+
+
+@event.listens_for(Mapper, "before_update")
+def _venue_id_never_changes(mapper: Mapper, connection: Any, row: Any) -> None:
+    """Runs just before any saved row is updated. A row never moves between venues: that is
+    how a bug (or an attack) would otherwise hand one venue's data to another.
+
+    Limit: this sees changes made through the objects. A hand-written bulk UPDATE statement
+    bypasses it, so such statements must never touch venue_id (reviewers: look for it).
+    """
+    if not isinstance(row, VenueOwned):
+        return
+    history = attributes.get_history(row, "venue_id")
+    if history.deleted and history.added and history.deleted[0] != history.added[0]:
+        raise VenueChangeError("A row cannot be moved to another venue")
 
 
 def _require_venue_owned(model: type) -> None:

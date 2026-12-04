@@ -8,7 +8,7 @@ from sqlalchemy.orm import DeclarativeBase
 
 from app.db import Base
 from app.models import Membership, User, Venue
-from app.tenancy import VenueOwned, VenueScope
+from app.tenancy import VenueChangeError, VenueOwned, VenueScope
 from tests.probe import Note
 
 
@@ -174,3 +174,82 @@ def test_the_guard_does_notice_a_table_that_forgot_the_marker():
         id = Column(Uuid, primary_key=True)
 
     assert tables_with_venue_id_that_are_not_venue_owned(OtherBase) == ["Forgetful"]
+
+
+# --- A row never moves to another venue ----------------------------------------------------
+
+
+def test_a_saved_row_cannot_be_moved_to_another_venue(db, two_venues):
+    a, b, note_a, _ = two_venues
+    note_a.venue_id = b.id
+    with pytest.raises(VenueChangeError):
+        db.flush()
+    db.rollback()
+
+
+def test_other_changes_to_a_saved_row_are_still_fine(db, two_venues):
+    _, _, note_a, _ = two_venues
+    note_a.text = "edited"
+    db.flush()  # no error
+    assert note_a.text == "edited"
+
+
+def test_setting_the_same_venue_again_is_not_a_move(db, two_venues):
+    a, _, note_a, _ = two_venues
+    note_a.venue_id = a.id
+    note_a.text = "same venue, new text"
+    db.flush()
+
+
+# --- Delete, commit, and a refused add --------------------------------------------------------
+
+
+def test_delete_removes_a_row_of_the_same_venue(db, two_venues):
+    a, _, note_a, _ = two_venues
+    scope = scope_for(db, a)
+    scope.delete(note_a)
+    db.flush()
+    assert scope.get(Note, note_a.id) is None
+
+
+def test_delete_refuses_a_row_of_another_venue_and_deletes_nothing(db, two_venues):
+    a, b, _, note_b = two_venues
+    with pytest.raises(ValueError, match="another venue"):
+        scope_for(db, a).delete(note_b)
+    db.flush()
+    assert scope_for(db, b).get(Note, note_b.id) is not None  # still there
+
+
+def test_delete_refuses_tables_that_are_not_venue_data(db, two_venues):
+    a, *_ = two_venues
+    with pytest.raises(TypeError):
+        scope_for(db, a).delete(a)  # a Venue is not venue data
+
+
+def test_commit_keeps_what_was_added(db, two_venues):
+    a, *_ = two_venues
+    scope = scope_for(db, a)
+    scope.add(Note(text="kept"))
+    scope.commit()
+    db.rollback()  # throws away anything not committed
+    assert [n.text for n in scope.list_rows(Note, Note.text == "kept")] == ["kept"]
+
+
+def test_without_commit_a_rollback_throws_the_add_away(db, two_venues):
+    """The other half of the commit test: shows that test can fail."""
+    a, *_ = two_venues
+    scope = scope_for(db, a)
+    scope.add(Note(text="not kept"))
+    db.rollback()
+    assert scope.list_rows(Note, Note.text == "not kept") == []
+
+
+def test_a_refused_add_leaves_nothing_behind(db, two_venues):
+    a, b, *_ = two_venues
+    refused = Note(venue_id=b.id, text="sneaky")
+    with pytest.raises(ValueError):
+        scope_for(db, a).add(refused)
+    assert refused not in db  # not even waiting in the session
+    scope_for(db, a).commit()
+    assert scope_for(db, a).list_rows(Note, Note.text == "sneaky") == []
+    assert scope_for(db, b).list_rows(Note, Note.text == "sneaky") == []
