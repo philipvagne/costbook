@@ -91,7 +91,7 @@ Keep this section up to date as the project grows. Shell is Git Bash on Windows;
 ### Review loop (every sub-step of a milestone)
 1. Implement the sub-step, with tests, in small commits.
 2. Run `./scripts/check-all.sh`. Fix failures first.
-3. Call the `reviewer` agent (`.claude/agents/reviewer.md`). It is read-only and reports a verdict, "Must fix", "Should fix", an explanation and a hand-check list. **Always tell it the sub-step name (and the commits) and any decisions made in conversation that are not in the repo**: it starts with no memory of the chat. After every reviewer run, run `git status --short` and tell the developer whether the reviewer changed any files (it must not).
+3. Call the `reviewer` agent (`.claude/agents/reviewer.md`). It is read-only and reports a verdict, "Must fix", "Should fix", an explanation and a hand-check list. **Always tell it the sub-step name (and the commits) and any decisions made in conversation that are not in the repo**: it starts with no memory of the chat. The reviewer reviews every commit since the local tag `last-reviewed`; after each review, move the tag to the reviewed commit (`git tag -f last-reviewed <sha>`). After every reviewer run, run `git status --short` and tell the developer whether the reviewer changed any files (it must not).
 4. Fix every "Must fix" item and re-run steps 2 and 3. **At most 2 fix rounds.** If the reviewer still does not approve, stop and tell the developer exactly what is unresolved. Do not loop further and do not argue a finding away: if you disagree with it, say so and let the developer decide.
 5. "Should fix" items: fix the cheap ones; list the rest for the developer.
 6. **Never push.** The developer pushes.
