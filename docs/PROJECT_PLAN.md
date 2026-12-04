@@ -179,6 +179,14 @@ Each milestone includes **both** the API and the screens, with Swedish and Engli
 | M7 | Deploy | Live URL on EU hosting, real email sending, backups |
 | M8 | Portfolio write-up | README with screenshots, decision log, architecture diagram, what you would do next |
 
+### M7 checklist (collected as we go)
+- Per-IP rate limit for login-link requests at the reverse proxy (replaces the removed global limit), plus a cap on venues per person (decisions/0009, M1_PLAN risks).
+- Do not log query strings on `/login/verify` (the login token is in the address). Check the proxy's access log format too.
+- Send login emails in the background and handle send failures (retry or a friendly "try again" message), so a slow or failing email service neither blocks the request nor changes the answer.
+- Send `Referrer-Policy: no-referrer` as a real header from the proxy as well (M1.4 only uses a meta tag and the dev-server header).
+- Consider PostgreSQL row-level security as a second tenant-isolation layer (decisions/0006).
+- Production settings: `APP_ENV=production`, `COOKIE_SECURE=true`, a real email sender (decisions/0008).
+
 ## 7. Testing and quality
 - Unit tests for all maths: pack sizes, unit conversion within families, portions, rounding, moms
 - API tests for every endpoint, including "venue B cannot reach venue A's data"

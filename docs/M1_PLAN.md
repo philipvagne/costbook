@@ -41,7 +41,7 @@ Choices explained:
 
 Why hashing a token with plain SHA-256 is fine here (an interview question): password hashes are slow on purpose because people choose weak passwords. Our token is 256 bits of randomness, which cannot be guessed, so a fast hash is enough. Its only job is that a database leak does not hand out working links.
 
-**Rate limits** (stored in the database, so no new library): at most 5 link requests per email per hour, and a global cap per hour to stop mail bombing. Over the limit the API still answers with the same neutral message but sends nothing. There is no per-IP limit in M1 (see risks).
+**Rate limits** (stored in the database, so no new library): at most 5 link requests per email per hour (there is no global cap: one script could use it up and lock everyone out, see decision 0009). Over the limit the API still answers with the same neutral message but sends nothing. There is no per-IP limit in M1 (see risks).
 
 **Email in development.** An `EmailSender` interface with two implementations, picked by config: `ConsoleEmailSender` (dev and tests: prints the login link in the API terminal) and a real one later (M7). Tests use a fake that remembers the message. This is the same "behind an interface so tests use a fake" idea CLAUDE.md asks for with the AI provider. **Conflict with a rule, needs your OK:** CLAUDE.md says never log tokens. The console sender necessarily prints a token, so I propose: it prints only the link (not the email address), only when `APP_ENV=development`, and the app refuses to start with the console sender in production. See open question 2.
 
@@ -144,6 +144,15 @@ How it fits together (React explained as before):
 - **Types:** regenerated from the API with `npm run gen:api` after every API change (CI already checks this).
 - **Tests (Vitest):** login form states, the verify page, the protected route redirect, create-venue form validation.
 
+### M1.4 notes: keeping the login link safe in the browser
+
+The login link carries a one-time secret in its address (`/login/verify?token=...`). Addresses end up in browser history, in the address bar, and in the `Referer` header of any request the page makes. So the verify page:
+- **reads the token once and removes it from the address** (the address becomes `/login/verify`) and keeps it only in memory until the person presses "Sign in";
+- is served with **`Referrer-Policy: no-referrer`**, so no other site or service is ever told the address the visitor came from (done with a `<meta name="referrer">` tag in `index.html`, plus the same header from the Vite dev server);
+- **to consider (not built, needs your decision):** showing *which email address* the link will sign in as, before the "Sign in" button, so a person who opens a forwarded link notices. It needs one extra back end endpoint that looks a token up without using it, so it is a design change: say if you want it.
+
+Also decided while building M1.4: if a changing request is refused with `csrf_failed`, the front end refreshes `/me` and shows a "something changed, try again" message, instead of silently retrying the request (simpler, and nothing is ever sent twice without the person knowing).
+
 ## 6. Steps, in order, each ending with something you can check
 
 | # | Step | You can check |
@@ -224,8 +233,8 @@ For real users later: switch the consent screen to **In production**. With these
 - **Authlib on Python 3.15:** Authlib supports `httpx2` (checked), and its dependencies have Python 3.15 packages, but its listed supported Python versions stop at 3.14. It is pure Python, so I expect no problem, and I will run its tests in our suite at M1.6 before relying on it.
 - **Secure cookies on `http://localhost`:** browsers accept them on localhost in most cases, but behaviour differs a little between browsers, which is why `COOKIE_SECURE` is configurable. The `__Host-` name prefix may need a development exception. I will verify in your browser.
 - **No cap on how many venues one person can create** (and no rate limit on `POST /api/venues`). Low risk now; add a cap and a per-IP limit with the other abuse limits in M7.
-- **The rate limits can lock people out** (5 requests for someone's address block their link for an hour; 100 requests block everyone's). See `docs/decisions/0009-login-endpoint-protections.md`; the fix is a per-IP limit at the proxy in M7.
-- **No per-IP rate limit.** One attacker could still ask for many links for different addresses, up to the global cap. A proper per-IP limit belongs at the reverse proxy in M7.
+- **The per-email rate limit can lock one person out** (5 requests for someone's address block their link for an hour). See `docs/decisions/0009-login-endpoint-protections.md`.
+- **No per-IP rate limit.** One attacker can still ask for many links for different addresses, which only a per-IP limit at the reverse proxy (M7) stops. The limit check is also not atomic, so parallel requests can overshoot it by a few.
 - **Email scanners opening links** are handled by the "Sign in" button page. Corporate scanners that *click buttons* are very rare.
 - **Google "Testing" mode** limits who can sign in to the test users you list. Fine for development.
 - **The real Google flow is only tested by hand.** Automated tests use a fake and test the checks separately. I will say so in the write-up, as CLAUDE.md asks me to be honest about what is untested.
