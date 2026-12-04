@@ -22,8 +22,6 @@ cookies*.txt
 *.cookiejar
 cookies.txt
 jar.txt
-anna.txt
-bo.txt
 
 # Editors and OS
 .idea/

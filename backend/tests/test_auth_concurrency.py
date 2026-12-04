@@ -50,7 +50,7 @@ def commit_login_link(engine, email: str) -> str:
 def use_links_at_once(engine, tokens: list[str]) -> list[str]:
     """Each thread gets its own database connection and tries one token; all start together.
     Returns "ok" or "refused" for each thread."""
-    barrier = threading.Barrier(len(tokens))
+    barrier = threading.Barrier(len(tokens), timeout=10)
     results: list[str] = [""] * len(tokens)
 
     def worker(index: int) -> None:
@@ -62,7 +62,7 @@ def use_links_at_once(engine, tokens: list[str]) -> list[str]:
             except InvalidLoginLink:
                 results[index] = "refused"
 
-    threads = [threading.Thread(target=worker, args=(i,)) for i in range(len(tokens))]
+    threads = [threading.Thread(target=worker, args=(i,), daemon=True) for i in range(len(tokens))]
     for thread in threads:
         thread.start()
     for thread in threads:
