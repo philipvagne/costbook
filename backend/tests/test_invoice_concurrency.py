@@ -1,0 +1,124 @@
+"""M3.1b: two people confirm the same invoice at once, and undoing the migration with real data.
+
+Like test_ingredient_concurrency, these really commit to the test database (a race needs two
+connections) and remove everything they made afterwards, or the "no rows left behind" guard in
+conftest.py fails the test.
+"""
+
+import threading
+import uuid
+from datetime import UTC, datetime
+
+import pytest
+from alembic import command
+from fastapi.testclient import TestClient
+from sqlalchemy import delete, func, inspect, select
+from sqlalchemy.orm import Session
+
+from app import auth_service
+from app.clock import get_today
+from app.config import get_settings
+from app.db import get_db
+from app.main import app
+from app.models import ROLE_OWNER, Ingredient, IngredientPrice, Invoice, Membership, User, Venue
+from tests.ingredient_helpers import TODAY
+from tests.invoice_helpers import ingredient_line, invoice
+from tests.test_invoice_tables import INVOICE_TABLES
+from tests.test_models import alembic_config
+
+THREADS = 6
+
+
+@pytest.fixture
+def committed_venue(test_engine, settings):
+    """A user, a venue, one ingredient and a signed-in session, really saved.
+    Yields (venue id, ingredient id, cookie, csrf token)."""
+    with Session(test_engine) as db:
+        user = User(email=f"race-{uuid.uuid4().hex[:12]}@example.com")
+        venue = Venue(name="Race")
+        db.add_all([user, venue])
+        db.flush()
+        db.add(Membership(user_id=user.id, venue_id=venue.id, role=ROLE_OWNER))
+        ingredient = Ingredient(venue_id=venue.id, name="Läsk", unit_family="volume")
+        db.add(ingredient)
+        session, token = auth_service.create_session(db, user, datetime.now(UTC))
+        csrf_token = session.csrf_token
+        ids = (user.id, venue.id, ingredient.id)
+        db.commit()
+
+    def real_session():  # every request gets its own database connection, as in real life
+        with Session(test_engine) as db:
+            yield db
+
+    app.dependency_overrides[get_db] = real_session
+    app.dependency_overrides[get_settings] = lambda: settings
+    app.dependency_overrides[get_today] = lambda: TODAY
+    yield ids[1], str(ids[2]), token, csrf_token
+    app.dependency_overrides.clear()
+    with Session(test_engine) as cleanup:
+        cleanup.execute(delete(Venue).where(Venue.id == ids[1]))  # takes its rows along
+        cleanup.execute(delete(User).where(User.id == ids[0]))
+        cleanup.commit()
+
+
+def test_the_same_invoice_confirmed_at_once_gives_one_201_and_the_rest_409(
+    committed_venue, test_engine
+):
+    venue_id, ingredient_id, token, csrf_token = committed_venue
+    body = invoice([ingredient_line(ingredient_id)])
+    barrier = threading.Barrier(THREADS, timeout=10)
+    answers: list[tuple[int, str]] = [(0, "")] * THREADS
+
+    def worker(index: int) -> None:
+        browser = TestClient(app)
+        browser.cookies.set("session", token)
+        barrier.wait()
+        response = browser.post(
+            f"/api/venues/{venue_id}/invoices", json=body, headers={"X-CSRF-Token": csrf_token}
+        )
+        answers[index] = (response.status_code, response.text)
+
+    threads = [threading.Thread(target=worker, args=(i,), daemon=True) for i in range(THREADS)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=30)
+
+    statuses = sorted(status for status, _ in answers)
+    assert statuses == [201] + [409] * (THREADS - 1), answers  # never a 500
+    assert all("duplicate_invoice" in text for status, text in answers if status == 409)
+    with Session(test_engine) as db:
+        assert db.scalar(select(func.count()).select_from(Invoice)) == 1
+        assert db.scalar(select(func.count()).select_from(IngredientPrice)) == 1  # not 6
+
+
+def test_undoing_the_migration_removes_invoice_prices_but_keeps_typed_ones(
+    committed_venue, test_engine
+):
+    venue_id, ingredient_id, token, csrf_token = committed_venue
+    browser = TestClient(app)
+    browser.cookies.set("session", token)
+    headers = {"X-CSRF-Token": csrf_token}
+    base = f"/api/venues/{venue_id}"
+    typed = browser.post(
+        f"{base}/ingredients/{ingredient_id}/prices",
+        json={"price": "312", "packs": "24", "pack_size": "33", "pack_unit": "cl",
+              "effective_on": "2026-06-01"},
+        headers=headers,
+    )  # fmt: skip
+    assert typed.status_code == 201, typed.text
+    made = browser.post(
+        f"{base}/invoices", json=invoice([ingredient_line(ingredient_id)]), headers=headers
+    )
+    assert made.status_code == 201, made.text
+
+    config = alembic_config(str(test_engine.url.render_as_string(hide_password=False)))
+    try:
+        command.downgrade(config, "0004")  # must not fail on the real invoice-made price
+        assert INVOICE_TABLES.isdisjoint(inspect(test_engine).get_table_names())
+        with Session(test_engine) as db:
+            sources = db.scalars(select(IngredientPrice.source)).all()
+        assert sources == ["manual"]  # the invoice price went, the typed one stayed
+    finally:
+        command.upgrade(config, "head")
+    assert INVOICE_TABLES <= set(inspect(test_engine).get_table_names())
