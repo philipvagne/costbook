@@ -30,4 +30,4 @@ def venue_scope(
     if found is None:
         raise error(404, "not_found")
     venue, role = found
-    return VenueScope(db, venue, role)
+    return VenueScope(db, venue, role, current.user.id)

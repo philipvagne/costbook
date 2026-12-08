@@ -12,7 +12,7 @@ Who may enter a venue at all is decided before this, by the gate in app/api/venu
 import uuid
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import ForeignKey, event, select
+from sqlalchemy import ForeignKey, Select, event, select
 from sqlalchemy.orm import Mapped, Mapper, Session, attributes, mapped_column
 
 if TYPE_CHECKING:  # only for the type hints; importing models here would be circular
@@ -39,10 +39,13 @@ class VenueScope:
     """Reads and writes limited to one venue. Routes get this instead of the raw database
     session, so there is no way to fetch another venue's row by id by accident."""
 
-    def __init__(self, db: Session, venue: "Venue", role: str) -> None:
+    def __init__(
+        self, db: Session, venue: "Venue", role: str, user_id: uuid.UUID | None = None
+    ) -> None:
         self._db = db
         self.venue = venue  # the venue itself
         self.role = role  # the signed-in user's role in it
+        self.user_id = user_id  # who is signed in (for "created by"), set by the gate
 
     @property
     def venue_id(self) -> uuid.UUID:
@@ -66,6 +69,16 @@ class VenueScope:
             statement = statement.order_by(order_by)
         return list(self._db.scalars(statement))
 
+    def select(self, model: type[VenueOwned], *conditions: Any) -> Select:
+        """A query on one table, already limited to this venue, for lists that need more than
+        list_rows (joins, ordering by several columns, DISTINCT ON). Run it with scalars()."""
+        _require_venue_owned(model)
+        return select(model).where(model.venue_id == self.venue_id, *conditions)
+
+    def scalars(self, statement: Select) -> list[Any]:
+        """Run a query made by select()."""
+        return list(self._db.scalars(statement))
+
     def add(self, row: VenueOwned) -> None:
         """Save a new row into this venue. The venue is set here, not by the caller."""
         _require_venue_owned(type(row))
@@ -80,6 +93,13 @@ class VenueScope:
         if row.venue_id != self.venue_id:
             raise ValueError("This row belongs to another venue")
         self._db.delete(row)
+
+    def flush(self) -> None:
+        """Send pending changes to the database now, so its rules (unique names) are checked."""
+        self._db.flush()
+
+    def rollback(self) -> None:
+        self._db.rollback()
 
     def commit(self) -> None:
         self._db.commit()

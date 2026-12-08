@@ -289,3 +289,23 @@ def test_a_refused_add_leaves_nothing_behind(db, two_venues):
     scope_for(db, a).commit()
     assert scope_for(db, a).list_rows(Note, Note.text == "sneaky") == []
     assert scope_for(db, b).list_rows(Note, Note.text == "sneaky") == []
+
+
+# --- select / scalars (for lists that need more than list_rows) ---------------------------
+
+
+def test_select_only_sees_the_venues_own_rows(db, two_venues):
+    a, b, note_a, note_b = two_venues
+    scope = scope_for(db, a)
+    assert scope.scalars(scope.select(Note)) == [note_a]
+    assert scope.scalars(scope.select(Note, Note.id == note_b.id)) == []  # B's id, asked in A
+
+
+def test_select_refuses_tables_that_are_not_venue_tables(db):
+    with pytest.raises(TypeError):
+        scope_for(db, make_venue(db, "A")).select(Venue)
+
+
+def test_the_gate_tells_the_scope_who_is_signed_in():
+    user_id = uuid.uuid4()
+    assert VenueScope(None, None, "owner", user_id).user_id == user_id  # type: ignore[arg-type]
