@@ -28,9 +28,9 @@ Short list of what only a person can check. Labels are the Swedish texts from `f
 
 ## Other situations
 
-13. *(optional, needs a second account)* Sign in as another user with another venue and open an address from the first venue, such as `/v/<first venue's id>/ingredients`. You should see "Vi hittar inte det du letar efter." with a link "Till startsidan", never the other venue's data.
+13. *(optional, needs a second account)* Sign in as another user with another venue and open an address from the first venue. To get it, copy the address from the browser bar while signed in as the first user (it looks like `http://localhost:5173/v/…/ingredients`), then paste it after signing in as the second user. You should see "Vi hittar inte det du letar efter." with a link "Till startsidan", never the other venue's data.
 14. Open a second tab on the app. Click **Logga ut** in tab A. In tab B, on an ingredient page, click **Arkivera**. Tab B should fall to the login page.
-15. **Phone width:** press F12, click the device toolbar icon, choose 375 px wide. Repeat steps 6 to 11 quickly. Nothing should scroll sideways and buttons should be easy to hit. Tell me which screen if something is cut off.
+15. **Phone width:** press F12, click the device toolbar icon, choose 375 px wide. Repeat steps 6 to 11 quickly. Nothing should scroll sideways and buttons should be easy to hit. Note which screen if something is cut off.
 16. Switch language (Svenska / English). All texts change; prices use a decimal comma in Swedish and a dot in English.
 
 No cookie files are used, so there is nothing to delete afterwards.
