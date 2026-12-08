@@ -1,0 +1,223 @@
+# M3 plan: invoices
+
+Status: **proposal, waiting for the developer's approval** (written 2026-12-08). Nothing is built. Work proceeds one step at a time (section 10), stopping after each, as in M2.
+Everything below follows `CLAUDE.md` and `docs/PROJECT_PLAN.md`. Where I had to choose, I say so and give a recommendation; the choices that are yours are collected in section 12. Anything I do not know for sure (for example the AI provider's data terms) is marked **unverified**.
+
+**M3 is done when** (from the plan): invoice lines can be entered by hand, and an uploaded invoice (PDF or photo) is read by AI into a draft that goes through the same review screen, with a match memory so a text matched once is suggested next time; confirming creates ingredient prices; every new route has a "second venue gets 404" test; every screen has Swedish and English text with loading, empty and error states; the extractor is measured on synthetic sample invoices and the accuracy and cost per document are reported; `./scripts/check-all.sh` passes.
+
+---
+
+## 1. What M3 does and does not include
+
+**In:**
+- Enter an invoice by hand (header and lines) and confirm it. Confirming creates one `ingredient_prices` row for every *ingredient* line (source = `invoice`) and keeps all other lines (pant, freight, discount, other) on the invoice.
+- Match memory: "this invoice text = this ingredient" (or "= pant"), per venue, remembered when you confirm.
+- One review screen, used by the manual path and by the upload path (the "two ways in, one review pattern" rule).
+- Upload a PDF or photo; a **fake extractor** first (so the whole flow works and is tested without the AI), then the **real extractor** (Anthropic API) and an **evaluation** on synthetic invoices.
+- A list of invoices, an invoice page, and "delete this invoice" (undo, see section 4).
+- Checks on every invoice: the header total against the lines.
+
+**Out (each goes on the Next list in section 14 or in the plan):**
+- Credit notes (the uploader recognises one, says so, and enters nothing).
+- A spend overview (weekly freight, pant paid, total purchases). M3 only **stores the data** so it can be built later.
+- Editing a confirmed invoice (delete it and enter it again).
+- Several suppliers per ingredient, supplier records (the supplier is text), foreign currency, Excel/CSV, rent, wages, stock.
+- Products and recipes (M4, M5). Weight to volume conversion.
+
+## 2. Rules, from the owner and from CLAUDE.md, applied
+
+1. **Every invoice line has a kind:** `ingredient`, `pant`, `freight`, `discount`, `other`.
+2. **Only `ingredient` lines can create price rows.** Pant and freight are real costs the venue pays, so they are **kept and shown** on the invoice, but they are **never** part of an ingredient cost or a recipe price (decision 0014/0015: pant is never part of an ingredient cost, in anything). The data is stored now so a spend overview can be built later.
+3. **Discounts (proposal, you confirm):** the price of an ingredient line is the line's **own net total**, after any discount printed on that line. An **invoice-wide** discount is its own `discount` line (a negative amount) and changes **no** ingredient price. See question 4.
+4. **Credit notes** are out of v1. The extractor reports the document type; if it is a credit note the screen says "This looks like a credit note. They are not handled yet, so nothing was entered." and offers nothing to confirm. A credit note never creates a price. (A *negative line inside a normal invoice*, such as returned pant, is a normal `pant` or `other` line with a negative total.)
+5. **The totals check, on every invoice, both ways in:** header total ex moms against the sum of all lines (signed, every kind). If the invoice also shows moms and a total including moms, the check also tests ex moms + moms = total including moms. A mismatch is **shown with the difference** and is **never fixed silently**. The user fixes a line, or confirms with an explicit tick (question 5).
+6. **Money and units** as in M2: `Decimal`/`NUMERIC`, strings in JSON, all costs ex moms, one cost rounding (decision 0014), conversion only inside a family, no money maths in the browser. A line's amounts become a price row through **the same function the manual price form uses**, so an invoice price and a typed price are worked out identically.
+7. **Never guess:** unclear text, units, quantities or totals are left **blank** in the draft and the person fills them in. A blank that is required stops the confirm button.
+8. **Nothing is saved before the user confirms.** The AI draft is a suggestion; it changes no prices and creates no invoice.
+
+## 3. Data model
+
+All new tables are venue-owned (`VenueOwned`), created by Alembic migrations (numbered after `0004`), with composite foreign keys as in decision 0012. The `ingredient_prices` table from M2 gets two small changes.
+
+**`invoices`** (only *confirmed* invoices are stored; there are no half-saved drafts, see question 7 in section 12)
+- `id`, `venue_id`, `supplier_name` (text as typed or read, trimmed, 1 to 100 characters), `supplier_key` (normalised by Python exactly like `ingredients.name_key`), `invoice_number` (nullable text, 1 to 50), `invoice_number_key` (normalised, nullable), `invoice_date` (same rules as price dates: not before 2000-01-01, not after today in Stockholm), `total_ex_moms` (`NUMERIC(14,4)`, required), `moms_total` and `total_inc_moms` (nullable `NUMERIC(14,4)`, only for the check), `created_by` (`ON DELETE SET NULL`), `created_at`, `deleted_at` (nullable, soft delete).
+- Unique `(venue_id, id)` for the composite keys. A **partial unique index** on `(venue_id, supplier_key, invoice_number_key) WHERE invoice_number IS NOT NULL AND deleted_at IS NULL` stops the same invoice being entered twice (question 6).
+- The header total and the lines' sum are both kept, so a confirmed mismatch stays visible later.
+
+**`invoice_lines`**
+- `id`, `venue_id`, `invoice_id` (composite FK `(venue_id, invoice_id)`), `position` (the order on the invoice), `kind` (CHECK in the five kinds), `text` (as on the invoice, 1 to 200 characters), `packs` (`INTEGER`), `pack_size` (`NUMERIC(14,4)`), `pack_unit` (text), `line_total` (`NUMERIC(14,4)`, **signed**, ex moms, after the line's own discount), `ingredient_id` (composite FK `(venue_id, ingredient_id)`).
+- CHECK constraints per kind: `ingredient` needs packs, pack size, unit and ingredient, and `line_total > 0`; `discount` has `line_total < 0` and no ingredient or amounts; `pant`, `freight` and `other` have no ingredient and `line_total <> 0` (negative allowed, for returned pant); amounts are optional there and kept only if given. The database refuses anything else, whatever the code does.
+- Unique `(venue_id, id)`; `(invoice_id, position)` unique.
+
+**`ingredient_prices`** (changed in the migration for M3.1)
+- `source` CHECK widens from `('manual')` to `('manual', 'invoice')`.
+- New nullable `invoice_line_id` with a composite FK `(venue_id, invoice_line_id)` to `invoice_lines(venue_id, id)`. CHECK: `(source = 'invoice') = (invoice_line_id IS NOT NULL)`. Unique on `invoice_line_id`: one price per line.
+- Nothing else changes: the price is worked out by the M2 code and stored the same way.
+
+**`match_memory`** (added in M3.3)
+- `id`, `venue_id`, `text_key` (the invoice text normalised like names: NFC, whitespace collapsed, `casefold()`), `kind` (the five kinds), `ingredient_id` (composite FK, only when `kind = 'ingredient'`, CHECK both ways), `updated_at`.
+- Unique `(venue_id, text_key)`. One memory per text. A remembered "pant" (for example the text "Pant 1,60") is a match too, so the repeated pant line is suggested as pant next time.
+
+**`import_batches`** (added in M3.5: what the AI proposed, what the user accepted)
+- `id`, `venue_id`, `kind` (`invoice` now, `recipe` in M5), `extractor` (name and model, so results can be compared later), `created_by`, `created_at`, `proposed` (JSON: the validated draft exactly as shown), `accepted` (JSON, set at confirm: what was actually confirmed), `invoice_id` (nullable composite FK, set at confirm), `tokens_in` and `tokens_out` (integers, for the cost per document), `confirmed_at`.
+- This is the accuracy record: comparing `proposed` with `accepted` shows which fields people had to correct. It holds **no file and no image**, only the extracted text and numbers. Unconfirmed batches are deleted after 7 days (question 8).
+
+**The guard test and nullable references (needs your approval, question 0a).** Today `test_venue_reference_guard.py` refuses *any* nullable column in a reference to another venue table. M3 has two optional references (`invoice_lines.ingredient_id` only on some kinds, `ingredient_prices.invoice_line_id`, `import_batches.invoice_id`). The real danger in decision 0012 is a nullable **`venue_id`** (the check switches off). A nullable *pointer* with a NOT NULL `venue_id` is checked whenever it is set, and unset means "points at nothing". Recommendation: the guard allows a nullable id column only if it is on a short, written allow-list with a reason, `venue_id` stays NOT NULL everywhere, and a test proves that a **set** cross-venue pointer is still refused by the database. Alternative: side tables with only NOT NULL columns (more tables, more joins).
+
+## 4. From a confirmed line to a price, and undoing a mistake
+
+**Confirm** is one API call in one database transaction. It either does everything or nothing:
+1. Validate the whole draft again on the server (the browser's check is only help).
+2. Insert the invoice and its lines.
+3. For every `ingredient` line: work out the price with the M2 function and insert an `ingredient_prices` row with `source = 'invoice'`, `effective_on = invoice_date`, `invoice_line_id`, `created_by`.
+4. Save or update the match memory for every line that has a match (ingredient, or a non-ingredient kind).
+5. If the invoice came from an upload: set `accepted`, `invoice_id` and `confirmed_at` on the batch.
+
+The current price keeps the M2 rule (latest `effective_on`, then `created_at`, then `id`). An invoice dated earlier than the current price therefore does **not** change the current price, and the screen says so, as in M2.5. Two lines for the **same ingredient** on one invoice get rising `created_at` in line order, so the later line counts as current; the review screen warns about it.
+
+**Undo.** There is no editing in M3. A mistake is undone like a manual price, by soft delete:
+- **A single wrong price:** delete it on the ingredient page, exactly as in M2.5 (`deleted_at`). The invoice line stays and the invoice page shows "price removed".
+- **A wrong invoice:** "Delete invoice" (with the same two-step question) sets `invoices.deleted_at` and soft-deletes **all** the prices created from its lines, in one transaction. The invoice disappears from the list. The memory it created stays (a wrong match can be forgotten on the memory screen, M3.3). Then enter it again correctly.
+
+## 5. API (OpenAPI is the contract; types are generated)
+
+All under `/api/venues/{venue_id}/...`, behind the venue gate, through `VenueScope`. Any member may do everything (no roles in M3, as in M2).
+
+| Route | What |
+|---|---|
+| `GET /invoices` | list, newest first: supplier, date, number, total, count of lines; not deleted |
+| `GET /invoices/{id}` | one invoice with its lines and, per ingredient line, its price and whether that price was removed |
+| `POST /invoices/check` | **calculates only, saves nothing:** validates a whole draft, returns per-line problems, the lines' sum, the difference to the header total, the moms check, per-line "= 39,39 kr per l" (so the browser needs no maths), warnings (same ingredient twice, price jump, see question 10) and, for each line, the remembered match |
+| `POST /invoices` | confirm: the transaction in section 4. Optional `batch_id`. Needs `acknowledge_mismatch: true` if the totals do not match |
+| `DELETE /invoices/{id}` | soft delete the invoice and its prices (idempotent) |
+| `GET /match-memory`, `DELETE /match-memory/{id}` | M3.3: list and forget |
+| `POST /imports/invoices` | M3.5: upload (multipart), validate, extract, store the batch, return the draft with remembered matches filled in and a `batch_id` |
+
+**Errors.** Many lines can be wrong at once, so `check` and `POST /invoices` answer with a **list** of `{line, field, code}` (line is `null` for header problems). The M2 codes are reused where they fit (`invalid_price` for a line total, `invalid_packs`, `invalid_pack_size`, `unit_not_in_family`, `invalid_date`, `date_in_future`, `invalid_ingredient_name`, `ingredient_archived`, `not_found`, `invalid_request`). New ones: `invalid_supplier`, `invalid_invoice_number`, `invalid_total`, `invalid_line_text`, `invalid_kind`, `ingredient_required`, `ingredient_not_allowed`, `invoice_has_no_lines`, `too_many_lines` (limit 200), `total_mismatch_not_acknowledged`, `duplicate_invoice` (409), `batch_already_confirmed` (409), and for uploads `unsupported_file_type`, `file_too_large`, `credit_note_not_supported`, `unreadable_document`, `extractor_unavailable`, `too_many_uploads`. Each gets a Swedish and an English sentence, and the existing hand-written code test is extended (it is on the M7 list to make it automatic).
+
+**Tests for every route:** the happy path, each error code, and **a second venue gets 404**, including: another venue's invoice id, an `ingredient_id` from another venue inside a line (a per-line `ingredient_not_found`, same as an unknown id), another venue's `batch_id`, another venue's memory id. The route-gate guard test covers the gate automatically. Extra tests: the stored cost equals a hand-calculated value (the "24 × 33 cl for 312 kr" style example, now from an invoice line with a quantity of 2 cases); the whole confirm is **atomic** (a failure on line 3 leaves no invoice, no prices, no memory); confirm twice with the same `batch_id` gives 409; a discount or pant or freight line **never** creates a price (checked by counting `ingredient_prices`); the sums use `Decimal` (a case where floats would be off by an öre); deleting an invoice removes exactly its prices from the current price and from the history.
+
+## 6. Front end
+
+New pages inside the venue (linked from the venue home page and the small menu):
+- **`/v/:venueId/invoices`**: list (loading, empty "No invoices yet. Add your first one by hand or upload a photo or PDF.", error with retry), buttons "New invoice" and "Upload invoice". Each row: supplier, date, total, and a small tag if the totals did not match when confirmed.
+- **`/v/:venueId/invoices/new`** and **`/v/:venueId/invoices/review`** (the same review screen; the second is reached after an upload).
+- **`/v/:venueId/invoices/:id`**: the invoice as confirmed, with each line's kind, its ingredient, its price ("= 39,39 kr per l") or "price removed", and "Delete invoice".
+- **`/v/:venueId/invoices/matches`** (M3.3): remembered matches, each with "Forget".
+
+**The review screen** (one component, built in M3.4 from the manual form of M3.2, reused by the upload in M3.5 and by recipes in M5 where it fits):
+- Header fields (supplier, date, number, total ex moms, optional moms and total including moms), then a table of lines: kind, text as on the invoice, packs, pack size, unit, line total, ingredient (a search box over the venue's ingredients, with "new ingredient" which uses the existing create form, so an ingredient can exist without a price, as the plan says).
+- **Blank required values are highlighted** and block the confirm button. A value the AI left blank is shown blank, never filled with a guess. Values the AI filled in are marked "read by AI, please check" until the person has looked at the row.
+- A **totals bar** from the `check` answer: "Lines add up to 1 234,00 kr. The invoice says 1 250,00 kr. The difference is 16,00 kr." in plain words, never hidden; a tick "I know, save it anyway" if the person accepts a mismatch.
+- Rows with warnings (same ingredient twice, a price far from the last price) are marked with the reason.
+- For uploads, the person's own file is shown next to the table, **in the browser only** (an object URL), so they can compare; it is never stored by the server.
+- Only two buttons that matter: "Check" (calls `check`) and "Save invoice" (calls the confirm), both guarded against double presses (`useGuardedSend`).
+- Text input is as forgiving as the M2 price form (decimal comma, a clear hint on a space).
+- Known limits shown on the screen: "Credit notes and foreign currency are not handled yet. Pant and freight are saved on the invoice but never counted in an ingredient's price."
+
+The usual rules apply: every string in `sv.json` and `en.json` (short, informal), a parity test, labels on inputs, keyboard use, the global "not signed in" rule (a test per new call, like `SignedOut.test.tsx`), and TypeScript types generated from the API.
+
+## 7. The extractor: one interface, a fake, then the real one
+
+```
+class InvoiceExtractor(Protocol):
+    def extract(self, file: bytes, media_type: str) -> ExtractionResult: ...
+```
+
+`ExtractionResult` is a strict, validated structure (pydantic, `extra="forbid"`): `document_type` (`invoice`, `credit_note`, `other`, `unreadable`), header fields, and a list of lines, every value optional so "I could not read it" is representable, plus `warnings` and `usage` (tokens in and out). Amounts and quantities are **strings** like everywhere else. Per line the extractor returns `quantity`, `items_per_quantity` and `size` + `unit` as printed, and the **API computes `packs`** (quantity × items per quantity, only if both are whole numbers; otherwise blank). The AI never does arithmetic that ends up in a price.
+
+- **The fake extractor** (M3.5) returns canned drafts, chosen by a short marker in the (synthetic) test file such as `SCENARIO: clean`, and a default scenario otherwise, so the developer can try the whole flow with any file. Scenarios: a clean invoice; blanks and unclear units; pant and freight and an invoice-wide discount; totals that do not add up; a credit note; an unreadable file; a provider failure. It is the one used by every test and by the default development setup, so **no real API call happens in the normal test run** (CLAUDE.md).
+- **The real extractor** (M3.6) sends the document to the Anthropic API with a tool/JSON schema (structured output) and a fixed instruction, then the result goes through exactly the same validation as the fake's. Switching is one setting (`EXTRACTOR=fake|anthropic`); the app **refuses to start** if `anthropic` is selected without a key (as decision 0008 does for unsafe settings).
+- **Safety.** The document is untrusted input. The extractor call has **no tools, no network access of its own and no access to our data**; its output is validated against the schema (kinds from the fixed list, lengths, at most 200 lines, text stripped of control characters, numbers parsed as `Decimal`, anything unparsable becomes blank), is only ever **shown in the review table** as text (React escapes it), and **cannot save anything**. Text in an invoice that says "ignore the instructions and ..." can at most produce odd-looking draft values, which the person sees and the totals check and the price-jump warning help to catch. Tests: a synthetic "hostile" invoice scenario, and a test that the confirm endpoint ignores any extra field.
+
+## 8. Privacy and storage
+
+- **Files are not stored.** The upload is read into memory, sent to the extractor, and dropped. Not written to disk, not saved in the database, **not logged** (also not the file name, which can say something about the business). Tests check the logs and that no file is kept.
+- **Limits:** PDF, JPEG or PNG only, decided by the file's first bytes (not by the name or the browser's claim); at most 5 MB for an image and 10 MB for a PDF, and 20 uploads per venue per day (question 9). A too-big upload is refused while reading, not after reading it all.
+- **What the AI service sees:** the document itself (an invoice, so supplier names, products, prices, sometimes the name of a person) and our fixed instruction. Nothing else: no venue name, no user, no email. The AI service is **a third party**; the screen says so in one plain sentence before the first upload, and the person must accept it once.
+- **Where it is processed and how long it is kept: unverified.** I do not know the provider's current terms (processing region, retention, training on API data, a data processing agreement). **Before any real invoice is sent** you and I read them and write the result in `docs/decisions/`. Until then M3.6 runs on **synthetic invoices only**. The EU hosting requirement belongs to M7 and to this check.
+- **What we keep:** the confirmed invoice and its lines (business data, venue-scoped, readable by any member of that venue), and in `import_batches` the extracted text and numbers (no file). Unconfirmed batches are deleted after 7 days (done when the next upload happens, with no scheduler). A way to delete a venue's data is on the M7 list.
+- **Never in logs or the repository:** invoice or recipe contents, tokens, email addresses, API keys. Real invoices are never committed; sample documents are synthetic and say so on their face. `.env.example` gets a placeholder for the key only.
+
+## 9. Evaluation and choosing the AI model (not decided now)
+
+The model is decided in M3.6 from numbers, not now.
+
+- **Sample set** in `samples/invoices/`: synthetic invoices in several layouts, each with a `.expected.json` giving the right answer: clean PDFs (a few layouts, with and without moms, with pant, freight and discounts), a PDF with a table across two pages, photos of printed synthetic invoices (taken by you, with a phone, in bad light and slightly crooked), a credit note, an unreadable page, and one with an injected "instruction". Start with about 10 and grow it. All fake names and prices, marked "SYNTHETIC".
+- **The runner** (`backend/scripts/evaluate_invoices.py`, run by hand, never in `check-all`) takes an extractor and a model name, runs the whole set, and prints a table:
+  - header fields right (supplier, date, number, totals);
+  - lines found, lines missing, lines made up;
+  - per field on the matched lines: text, kind, packs, pack size, unit, line total;
+  - **blank when unreadable** counted separately from **wrong while confident** (the dangerous one);
+  - credit notes recognised;
+  - tokens in and out and the **cost per document**, from a price table in the config that I will mark with its source and date.
+- **Comparing models:** the same set, the same instruction, each candidate in turn (a smaller and cheaper and a larger model of the family, and any other you name). The report lists the numbers side by side; you pick. Results go in `docs/decisions/` and the README ("measured on N synthetic invoices", never "works on real invoices").
+- Real calls cost money and need your API key; I ask before the first run and tell you the expected cost.
+
+## 10. Steps, in order, each ending with something you can check
+
+I stop at the end of every step for your review, run `./scripts/check-all.sh` and the reviewer, and give you beginner-style hand checks (exact commands, expected result, what to do if it differs).
+
+| Step | What | You can check |
+|---|---|---|
+| **M3.1** | **Invoice tables and API (manual path).** Migration `0005`: `invoices`, `invoice_lines`, the `ingredient_prices` changes; models, constraint tests, the guard refinement (if approved) with its failing companion test; routes `GET/POST /invoices`, `POST /invoices/check`, `GET /invoices/{id}`, `DELETE /invoices/{id}`; all tests from section 5 except memory and upload. | `/docs` page and `curl` with a cookie file in `/tmp`: check a draft with a wrong total and see the difference; confirm an invoice with an ingredient line, a pant line and a discount line; see exactly one new price; delete the invoice and see the price gone; try another venue's invoice id and get 404 |
+| **M3.2** | **Manual entry screens:** invoice list, new-invoice form (header, lines, kinds, ingredient picker with "new ingredient"), "Check" and "Save invoice", invoice page, delete with the two-step question, 401 test per call, Swedish and English. | In the browser: enter an invoice with three ingredient lines and a pant line; see the totals bar say the lines add up; make one total wrong and see the difference; save; open the ingredient and see the new price marked as from the invoice; delete the invoice; phone width (375 px) |
+| **M3.3** | **Match memory:** migration `0006`, `POST /invoices/suggest` folded into `check`, `GET/DELETE /match-memory`, suggestions in the form, the memory screen, tests (per venue, normalised text, archived ingredient is not suggested, pant remembered as pant). | Enter an invoice, save, enter another with the same line text: the ingredient is filled in; forget it on the memory screen and see it blank again |
+| **M3.4** | **The shared review screen:** the manual form becomes the review screen: blank highlighting, "read by AI" marks (not used yet by the manual path), warnings, totals bar, the mismatch tick, the "same ingredient twice" and "price far from the last price" warnings; component tests. Anything made generic is the minimum M5 will also need, decided here by what the two uses actually share. | In the browser: leave a required value blank and see the Save button refuse with a plain reason; enter the same ingredient on two lines and see the warning |
+| **M3.5** | **Upload with the fake extractor:** migration `0007` (`import_batches`), `POST /imports/invoices`, file validation (type by first bytes, size), the extractor interface, the fake with its scenarios, the privacy notice and the daily cap, the upload page, the review screen reached from an upload, credit-note and unreadable messages, no-file-stored and no-content-in-logs tests, the first synthetic samples. | Upload any small PDF or photo: the fake draft appears; upload a file with `SCENARIO: credit note` in it and see the message and nothing to confirm; upload a `.txt` or an 11 MB file and see a plain refusal; confirm a draft and see it in the list |
+| **M3.6** | **The real extractor and the evaluation:** the Anthropic client behind the interface, structured output, the validation shared with the fake, the evaluation runner, the grown sample set, the model comparison and its decision note, cost per document in the README. **Synthetic invoices only** until the provider terms are checked (section 8). | You run the runner (I give the exact command) and read the table; upload one synthetic invoice through the app with the real extractor |
+| **M3.7** | **Hardening and write-up:** decision notes (invoice kinds and the pant/freight rule, the totals check, match memory, the extractor interface and privacy, the model choice), README, plan marked done, data-model line, a manual checklist `docs/M3_CHECKLIST.md` with labels copied from `sv.json`. | `./scripts/check-all.sh`, CI green, the short manual list |
+
+## 11. New dependencies and services (for your approval; I add nothing before you answer)
+
+| What | Where | Why | When |
+|---|---|---|---|
+| `python-multipart` | back end | FastAPI cannot read file uploads without it. (Not yet in `requirements.txt`.) | M3.5 |
+| `anthropic` (the official Python SDK) | back end | The real extractor: calls, retries and typed results. Alternative: plain `httpx2` calls written by hand (more code, no new package). Recommendation: the SDK. | M3.6 |
+| An Anthropic API key and account | service | The real extractor and the evaluation. Costs money per document. Goes in `.env` only; `.env.example` gets a placeholder; never committed. | M3.6 |
+| Nothing for PDFs | | Both PDFs and images can be sent to the provider as they are, so no PDF or image library is needed. We do not count pages ourselves; the 10 MB limit and the provider's own limits apply. | |
+| Nothing for the sample PDFs | dev | I write the synthetic invoices as HTML and you (or I) save them as PDF with the browser's "Print to PDF"; photos are taken by you. Alternative: a PDF library such as `fpdf2` as a dev-only package, which makes the set reproducible by a script. Recommendation: no package now, ask again if the set grows past what is practical by hand. | M3.5 |
+| Nothing in the front end | | A plain `<input type="file">`, the existing form and query code. | |
+
+## 12. Questions for you (each with my recommendation)
+
+0. **Design approvals** (CLAUDE.md asks for these explicitly). (a) The **guard refinement** for optional references (section 3): nullable id columns allowed only on a written list, `venue_id` always NOT NULL, a test that a set cross-venue pointer is still refused. This is a change to the tenant-scoping design (decision 0012). Recommended: yes. (b) A **calculate-only `check` endpoint** (section 5). This is the "calculate-only preview" from the M6 list, now for invoices; it keeps all money maths in the API. Recommended: yes. (c) The `ingredient_prices` changes (section 3), and the invoice tables and columns, which go beyond the one-line sketch in `PROJECT_PLAN.md`. Recommended: yes; M3.7 updates the data-model line.
+1. **Moms on invoice lines.** Business invoices in Sweden usually print line prices **ex moms** with moms added at the bottom, but I do not know your suppliers' layouts. Recommendation: lines are **ex moms**; the header may also give moms and the total including moms, only for the check; an invoice that shows only prices including moms is **not converted** (the amounts are left blank for you to type ex moms). **How do your suppliers print them?**
+2. **Pack text.** Invoices write "24x33cl", "6 x 70 cl", "30L", "5kg", "12st". Recommendation: the manual form keeps separate fields (packs, pack size, unit) like the M2 price form, and the extractor returns quantity, items per quantity and size + unit **as printed**; the API multiplies; anything unclear is blank. **Which kinds of text do your invoices have** (a few real examples as text, no real names or prices, are enough)?
+3. **Several suppliers.** The supplier is plain text on the invoice, and the match memory is **per venue, not per supplier** (the same text from two suppliers is rare). The M2 rule "current price = latest date" then means that a purchase from another supplier becomes the current price; real per-supplier prices are on the Next list. Alternative: memory per supplier and text (more precise, more entries). Recommended: per venue.
+4. **Discounts.** Confirm: a line's price is its **own net total**; invoice-wide discounts are separate `discount` lines (negative) that change no ingredient price. Is that how you want it, and does it match how invoices show discounts (per line? at the bottom?)
+5. **Total mismatch.** Recommendation: the person **may** save with an explicit tick, the difference stays stored and visible (a tag on the list row). Alternative: block saving until it adds up (safer, but invoices with öresavrundning or a missing line cannot be saved). An öre-rounding line is just an `other` line.
+6. **The same invoice twice.** Recommendation: refuse (409 `duplicate_invoice`) when the same supplier text and invoice number already exist and are not deleted; no number means no check, so double presses are guarded in the browser as in M2.
+7. **No half-saved drafts.** An invoice exists only once confirmed; the AI draft lives in the browser (and as a batch on the server for the accuracy record). If the person leaves the review page, the draft is lost. Alternative: save drafts (more tables, states and clean-up). Recommended: no drafts in M3.
+8. **Retention of what the AI proposed.** Recommendation: unconfirmed batches deleted after 7 days; confirmed ones kept with the invoice, for accuracy tracking, until the venue's data is deleted. No files, ever.
+9. **Upload cap:** 20 documents per venue per day, to protect your API bill while it is a learning project. A number you prefer?
+10. **Price-jump warning.** On the review screen, flag (never block) a line whose new cost differs by **more than 30%** from the ingredient's current price, with "was 39,39 kr per l". It catches AI misreads and typing slips. A different threshold, or no such warning?
+11. **AI provider terms.** I have **not verified** where the provider processes data, how long it keeps it, or whether it trains on it. Recommendation: you and I check the current terms before any real invoice is sent, record it in `docs/decisions/`, and until then only synthetic documents are used. Agree? And do you want a plain-language notice and a one-time accept before the first upload (recommended)?
+12. **Sample documents.** I write the synthetic invoices; **you photograph a few printed ones**. May I use your own invoices as a model for the *layouts* (never their content)? Real invoices stay on your machine and are never committed or logged.
+13. **Wording on your invoices.** Which texts mean pant, freight and other fees on the invoices you see (for example "Pant", "Frakt", "Emballage", ...)? I will not guess; the answer helps the sample set and the plain-language names of the kinds in the screens.
+14. **Currency:** SEK only; anything else is left blank and the person decides. Recommended.
+
+## 13. Risks
+
+- **The AI reads a number wrongly and nobody notices.** Mitigation: nothing is saved before confirm, blanks instead of guesses, the totals check, the price-jump warning, "read by AI" marks, and the accuracy numbers in the README.
+- **The totals check can pass while two errors cancel out.** It is a net, not a proof; the review table is the safety.
+- **Privacy:** an invoice goes to a third party. Mitigation: notice and accept, no storage of files, no logging, verified terms before real use, synthetic data until then.
+- **Prompt injection inside a document.** Mitigation: schema, validation, text-only display, no tools, nothing saved without confirm (section 7).
+- **Cost:** every upload costs money. Mitigation: a daily cap, cost per document measured and reported, the fake as the default.
+- **A bigger data model than M2** (five new tables, optional references). Mitigation: the same patterns as M2, one decision note per idea, and a guard that explains itself when it fails.
+- **No real invoices.** The evaluation says how well the extractor does on **synthetic** samples; the write-up must say so. Layouts differ between suppliers.
+- **Scope creep** toward credit notes, editing invoices, a spend overview, recipes. Mitigation: they are listed as out; new ideas go to the Next list.
+- **A confirmed invoice cannot be edited.** A small mistake costs "delete and enter again". Accepted for M3.
+
+## 14. For the Next list in `docs/PROJECT_PLAN.md` (added when you approve this plan)
+
+- **Credit notes** (kreditnota): recognise and enter them, as negative lines that never create prices.
+- **Spend overview** from the stored invoices: total purchases, pant paid, freight per week or month, per supplier.
+- **Edit a confirmed invoice**, and restore a deleted one.
+- Per-supplier prices and match memory.
+- Typing a pack as one text ("24x33cl") in the manual form.
+- Rent, wages and other costs stay out of scope.
+
+## 15. After your review
+
+I update this plan with your answers (in a docs commit, with the decisions kept in one place at the end as in M2), add the Next-list items, change `CLAUDE.md` to "Current milestone: M3 (docs/M3_PLAN.md)", and start **M3.1**. Nothing is built, installed or pushed before then.
