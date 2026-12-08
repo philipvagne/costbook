@@ -247,7 +247,7 @@ def test_no_lines_and_too_many_lines(anna, cola):
             {"ingredient_id": "00000000-0000-0000-0000-000000000000"},
             (1, "ingredient_id", "ingredient_not_found"),
         ),
-        ({"discount_for_line": 1}, (1, "discount_for_line", "discount_target_invalid")),
+        ({"attaches_to_line": 1}, (1, "attaches_to_line", "attach_target_invalid")),
     ],
 )
 def test_ingredient_line_problems_have_their_own_code(anna, cola, change, expected):
@@ -323,23 +323,56 @@ def test_a_discount_cannot_point_at_itself_a_missing_line_or_a_bad_number(
     anna, cola, lines_after_first, target
 ):
     body = invoice([discount_line(target)], "0")
-    assert problems(check(anna, body)) == [(1, "discount_for_line", "discount_target_invalid")]
+    assert problems(check(anna, body)) == [(1, "attaches_to_line", "attach_target_invalid")]
 
 
 def test_a_discount_cannot_point_forward(anna, cola):
     body = invoice([discount_line(2), ingredient_line(cola)], "1041")
-    assert problems(check(anna, body)) == [(1, "discount_for_line", "discount_target_invalid")]
+    assert problems(check(anna, body)) == [(1, "attaches_to_line", "attach_target_invalid")]
 
 
 def test_a_discount_cannot_point_at_a_pant_freight_or_discount_line(anna, cola):
     for target_line in (pant_line(), freight_line(), discount_line(None)):
         body = invoice([target_line, discount_line(1)], "0")
-        assert problems(check(anna, body)) == [(2, "discount_for_line", "discount_target_invalid")]
+        assert problems(check(anna, body)) == [(2, "attaches_to_line", "attach_target_invalid")]
 
 
-def test_only_a_discount_can_be_attached(anna, cola):
-    body = invoice([ingredient_line(cola), pant_line(discount_for_line=1)])
-    assert problems(check(anna, body)) == [(2, "discount_for_line", "discount_target_invalid")]
+def test_only_a_discount_or_pant_can_be_attached(anna, cola):
+    for make in (freight_line, lambda **c: {**freight_line(), "kind": "other", **c}):
+        body = invoice([ingredient_line(cola), make(attaches_to_line=1)])
+        assert problems(check(anna, body)) == [(2, "attaches_to_line", "attach_target_invalid")]
+
+
+def test_a_pant_line_can_sit_under_its_product_and_changes_no_price(anna, cola):
+    """The owner's example: 96 cans for 1056 and the pant 96 under it. The price per litre is
+    still 33.33 (pant is never part of the cost); the lines sum is 1152 and matches the total."""
+    body = invoice([ingredient_line(cola), pant_line(attaches_to_line=1)])
+    answer = check(anna, body)
+    assert answer.status_code == 200, answer.text
+    data = answer.json()
+    assert (data["lines_sum"], data["difference"], data["mismatch"]) == ("1152", "0", False)
+    [priced] = [line for line in data["lines"] if line["price_paid"] is not None]
+    assert priced["line"] == 1 and priced["price_paid"] == "1056"
+    assert priced["shown"]["rounded"] == "33.33"
+
+
+def test_a_pant_line_may_also_stand_alone_or_carry_a_returned_deposit(anna, cola):
+    body = invoice([ingredient_line(cola), pant_line(), pant_line(line_total="-50")])
+    assert check(anna, body).status_code == 200
+
+
+def test_a_pant_line_cannot_point_at_itself_forward_or_at_a_non_ingredient_line(anna, cola):
+    cases = [
+        (invoice([pant_line(attaches_to_line=1)], "96"), (1, "attaches_to_line")),
+        (invoice([pant_line(attaches_to_line=2), ingredient_line(cola)]), (1, "attaches_to_line")),
+        (invoice([freight_line(), pant_line(attaches_to_line=1)]), (2, "attaches_to_line")),
+        (
+            invoice([ingredient_line(cola), pant_line(), pant_line(attaches_to_line=2)]),
+            (3, "attaches_to_line"),
+        ),
+    ]
+    for body, (line, field) in cases:
+        assert problems(check(anna, body)) == [(line, field, "attach_target_invalid")], body
 
 
 def test_the_net_price_must_stay_above_zero(anna, cola):
@@ -405,7 +438,7 @@ def test_strict_input_is_refused_as_invalid_request(anna, cola, change):
 
 
 def test_a_line_with_a_number_instead_of_text_or_a_bool_is_invalid_request(anna, cola):
-    for change in ({"line_total": 5}, {"packs": 96}, {"discount_for_line": True}):
+    for change in ({"line_total": 5}, {"packs": 96}, {"attaches_to_line": True}):
         body = invoice([ingredient_line(cola, **change)], "1")
         assert code(check(anna, body)) == "invalid_request"
 

@@ -118,15 +118,56 @@ def test_the_price_of_a_line_is_its_total_plus_the_discounts_attached_to_it(anna
     assert price.price == D("1056")  # 1200 - 144
     assert price.cost_per_base_unit == D("0.0333333333")
     assert saved["lines"][0]["price"]["price_paid"] == "1056"
-    assert saved["lines"][1]["discount_for_line"] == 1
+    assert saved["lines"][1]["attaches_to_line"] == 1
     assert saved["lines"][1]["price"] is None
+
+
+def test_an_attached_pant_line_is_saved_linked_and_makes_no_price_and_changes_no_price(
+    anna, cola, db
+):
+    saved = made(anna, invoice([ingredient_line(cola), pant_line(attaches_to_line=1)]))
+    assert saved["lines_sum"] == "1152" and saved["total_ex_moms"] == "1152"
+    assert saved["difference"] == "0" and saved["mismatch"] is False
+    assert [line["attaches_to_line"] for line in saved["lines"]] == [None, 1]
+    assert saved["lines"][0]["price"]["price_paid"] == "1056"  # the pant is not in it
+    assert saved["lines"][0]["price"]["shown"]["rounded"] == "33.33"
+    [price] = prices_of(db, cola)  # exactly one price, from the ingredient line
+    assert price.price == D("1056") and price.cost_per_base_unit == D("0.0333333333")
+    assert db.scalar(select(func.count()).select_from(IngredientPrice)) == 1
+    page = anna.client.get(invoices_url(anna, f"/{saved['id']}")).json()
+    assert [line["attaches_to_line"] for line in page["lines"]] == [None, 1]
+
+
+def test_a_pant_and_a_discount_can_belong_to_the_same_product(anna, cola, db):
+    body = invoice(
+        [
+            ingredient_line(cola, line_total="1200"),
+            discount_line(1, line_total="-144"),
+            pant_line(attaches_to_line=1),
+        ]
+    )
+    made(anna, body)
+    [price] = prices_of(db, cola)
+    assert price.price == D("1056")  # 1200 - 144; the pant 96 is not added
+
+
+def test_confirm_refuses_a_pant_attached_to_a_later_or_non_ingredient_line(anna, cola, db):
+    before = row_counts(db)
+    for lines in (
+        [pant_line(attaches_to_line=2), ingredient_line(cola)],
+        [freight_line(), pant_line(attaches_to_line=1)],
+    ):
+        response = confirm(anna, invoice(lines))
+        assert response.status_code == 422
+        assert [p[2] for p in problems(response)] == ["attach_target_invalid"]
+    assert row_counts(db) == before
 
 
 def test_a_discount_that_is_not_attached_changes_no_price(anna, cola, db):
     saved = made(anna, invoice([ingredient_line(cola), discount_line(None, line_total="-100")]))
     [price] = prices_of(db, cola)
     assert price.price == D("1056")
-    assert saved["lines"][1]["discount_for_line"] is None
+    assert saved["lines"][1]["attaches_to_line"] is None
 
 
 @pytest.mark.parametrize("make_line", [pant_line, freight_line, discount_line])
@@ -208,7 +249,7 @@ def test_confirming_reports_every_problem_at_once_and_saves_nothing(anna, cola, 
     assert problems(confirm(anna, body)) == [
         (None, "supplier_name", "invalid_supplier"),
         (1, "packs", "invalid_packs"),
-        (2, "discount_for_line", "discount_target_invalid"),
+        (2, "attaches_to_line", "attach_target_invalid"),
     ]
     assert row_counts(db) == before
 
@@ -373,7 +414,7 @@ def test_the_invoice_page_shows_lines_ingredient_and_price(anna, cola):
     assert first["price"]["removed"] is False
     assert first["price"]["price_paid"] == "1046"  # net: 1056 - 10
     assert second["ingredient"] is None and second["price"] is None
-    assert second["discount_for_line"] == 1
+    assert second["attaches_to_line"] == 1
     assert page["lines_sum"] == "1046" and page["difference"] == "0"
 
 

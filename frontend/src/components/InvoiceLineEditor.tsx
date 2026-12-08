@@ -131,16 +131,16 @@ export default function InvoiceLineEditor({
       )}
       {line.kind === 'discount' && (
         <div className={fields.field}>
-          <label htmlFor={id('discount_for_line')}>{t('invoices.discountForLabel')}</label>
+          <label htmlFor={id('attaches_to_line')}>{t('invoices.discountForLabel')}</label>
           <select
-            id={id('discount_for_line')}
+            id={id('attaches_to_line')}
             aria-describedby={[
-              `${id('discount_for_line')}-hint`,
-              at('discount_for_line') ? `${id('discount_for_line')}-error` : '',
+              `${id('attaches_to_line')}-hint`,
+              at('attaches_to_line') ? `${id('attaches_to_line')}-error` : '',
             ]
               .filter(Boolean)
               .join(' ')}
-            aria-invalid={at('discount_for_line') ? true : undefined}
+            aria-invalid={at('attaches_to_line') ? true : undefined}
             value={line.discountFor}
             onChange={(event) => onChange('discountFor', event.target.value)}
           >
@@ -151,12 +151,12 @@ export default function InvoiceLineEditor({
               </option>
             ))}
           </select>
-          <p id={`${id('discount_for_line')}-hint`} className={fields.hint}>
+          <p id={`${id('attaches_to_line')}-hint`} className={fields.hint}>
             {t('invoices.discountForHint')}
           </p>
-          {at('discount_for_line') && (
-            <p id={`${id('discount_for_line')}-error`} role="alert" className={fields.error}>
-              {t(`errors.${at('discount_for_line')}`, { defaultValue: t('errors.unknown') })}
+          {at('attaches_to_line') && (
+            <p id={`${id('attaches_to_line')}-error`} role="alert" className={fields.error}>
+              {t(`errors.${at('attaches_to_line')}`, { defaultValue: t('errors.unknown') })}
             </p>
           )}
         </div>

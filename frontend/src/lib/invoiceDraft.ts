@@ -74,7 +74,7 @@ function lineToDraft(line: LineValues): LineDraft {
     draft.pack_unit = line.unit
   }
   if (line.kind === 'discount' && line.discountFor !== '') {
-    draft.discount_for_line = Number(line.discountFor) // a line NUMBER, not money
+    draft.attaches_to_line = Number(line.discountFor) // a line NUMBER, not money
   }
   return draft
 }

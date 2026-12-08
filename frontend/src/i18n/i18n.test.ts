@@ -49,7 +49,7 @@ const INVOICE_ERROR_CODES = [
   'ingredient_required',
   'ingredient_not_found',
   'ingredient_not_allowed',
-  'discount_target_invalid',
+  'attach_target_invalid',
   'price_not_positive',
   'duplicate_invoice',
   'total_mismatch_not_acknowledged',

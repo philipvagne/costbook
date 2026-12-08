@@ -808,7 +808,7 @@
         "additionalProperties": false,
         "description": "One line, exactly as typed. Text for every number; amounts only where the kind needs\nthem (see docs/M3_PLAN.md section 3).",
         "properties": {
-          "discount_for_line": {
+          "attaches_to_line": {
             "anyOf": [
               {
                 "type": "integer"
@@ -817,7 +817,7 @@
                 "type": "null"
               }
             ],
-            "title": "Discount For Line"
+            "title": "Attaches To Line"
           },
           "ingredient_id": {
             "anyOf": [
@@ -897,7 +897,7 @@
       },
       "LineOut": {
         "properties": {
-          "discount_for_line": {
+          "attaches_to_line": {
             "anyOf": [
               {
                 "type": "integer"
@@ -906,7 +906,7 @@
                 "type": "null"
               }
             ],
-            "title": "Discount For Line"
+            "title": "Attaches To Line"
           },
           "id": {
             "format": "uuid",
@@ -1005,7 +1005,7 @@
           "pack_unit",
           "moms_rate",
           "ingredient",
-          "discount_for_line",
+          "attaches_to_line",
           "price"
         ],
         "title": "LineOut",

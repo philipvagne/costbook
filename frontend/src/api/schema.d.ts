@@ -608,8 +608,8 @@ export interface components {
          *     them (see docs/M3_PLAN.md section 3).
          */
         LineIn: {
-            /** Discount For Line */
-            discount_for_line?: number | null;
+            /** Attaches To Line */
+            attaches_to_line?: number | null;
             /** Ingredient Id */
             ingredient_id?: string | null;
             /** Kind */
@@ -629,8 +629,8 @@ export interface components {
         };
         /** LineOut */
         LineOut: {
-            /** Discount For Line */
-            discount_for_line: number | null;
+            /** Attaches To Line */
+            attaches_to_line: number | null;
             /**
              * Id
              * Format: uuid

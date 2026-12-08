@@ -67,6 +67,7 @@ router = APIRouter(prefix="/venues/{venue_id}/invoices", tags=["invoices"])
 
 DUPLICATE_CONSTRAINT = "uq_invoices_venue_id_supplier_key_number_key"
 MAX_LINES = 200
+ATTACHABLE_KINDS = ("discount", "pant")  # kinds that may point at an ingredient line
 LIST_LIMIT = 200  # the list shows the newest invoices; paging comes when it is needed
 PRICE_JUMP = Decimal("0.30")  # a new cost more than 30 % away from the current one is flagged
 
@@ -86,7 +87,7 @@ class LineIn(Body):
     pack_unit: str | None = None
     moms_rate: str | None = None  # as printed ("25"); only used for the total check
     ingredient_id: str | None = None  # an ingredient line needs one
-    discount_for_line: int | None = None  # a discount line: the NUMBER (1, 2, ...) of the
+    attaches_to_line: int | None = None  # a discount or pant line: the NUMBER (1, 2, ...) of the
     # earlier ingredient line it belongs to
 
 
@@ -173,7 +174,7 @@ class LineOut(BaseModel):
     pack_unit: str | None
     moms_rate: str | None
     ingredient: IngredientRefOut | None
-    discount_for_line: int | None
+    attaches_to_line: int | None
     price: LinePriceOut | None  # only an ingredient line makes a price
 
 
@@ -232,7 +233,7 @@ class CheckedLine:
     pack_unit: str | None = None
     moms_rate: Decimal | None = None
     ingredient: Ingredient | None = None
-    discount_for_line: int | None = None
+    attaches_to_line: int | None = None
     discounts: list[Decimal] = field(default_factory=list)  # attached discounts (ingredient)
     net: Decimal | None = None  # ingredient line: total plus attached discounts
     cost: Decimal | None = None  # ingredient line: per base unit, from the net price
@@ -386,24 +387,24 @@ def _check_line(
             found.unit_family if found is not None else None,
             check_unit=found is not None,
         )
-        if line.discount_for_line is not None:
-            problem("discount_for_line", "discount_target_invalid")
+        if line.attaches_to_line is not None:
+            problem("attaches_to_line", "attach_target_invalid")
     else:
         if line.ingredient_id is not None:
             problem("ingredient_id", "ingredient_not_allowed")
-        if kind == "discount":
-            if has_amounts:
-                problem("packs", "ingredient_not_allowed")
-            target = line.discount_for_line
+        if kind == "discount" and has_amounts:
+            problem("packs", "ingredient_not_allowed")
+        if kind in ATTACHABLE_KINDS:
+            # A discount or a pant line may belong to an EARLIER ingredient line of this invoice.
+            target = line.attaches_to_line
             if target is not None and not (
                 1 <= target < number_ and kinds_before[target - 1] == "ingredient"
             ):
-                problem("discount_for_line", "discount_target_invalid")
-        else:
-            if line.discount_for_line is not None:
-                problem("discount_for_line", "discount_target_invalid")
-            if has_amounts:
-                packs, size, unit = _check_amounts(line, number_, problems, None, check_unit=True)
+                problem("attaches_to_line", "attach_target_invalid")
+        elif line.attaches_to_line is not None:
+            problem("attaches_to_line", "attach_target_invalid")
+        if kind != "discount" and has_amounts:
+            packs, size, unit = _check_amounts(line, number_, problems, None, check_unit=True)
 
     if len(problems) > before or total is None:
         return None
@@ -417,7 +418,7 @@ def _check_line(
         pack_unit=unit,
         moms_rate=moms_rate,
         ingredient=ingredient,
-        discount_for_line=line.discount_for_line if kind == "discount" else None,
+        attaches_to_line=line.attaches_to_line if kind in ATTACHABLE_KINDS else None,
     )
 
 
@@ -451,11 +452,12 @@ def check_invoice(scope: VenueScope, body: InvoiceIn, today: date) -> CheckedInv
         checked.append(_check_line(line, index, kinds, ingredients, problems))
         kinds.append(line.kind)
 
-    # The net price of each ingredient line: its own total plus the discount lines attached to it.
+    # The net price of each ingredient line: its own total plus the discount lines attached to it
+    # (an attached pant line is NOT added: pant is never part of an ingredient's price).
     by_number = {c.number: c for c in checked if c is not None}
     for c in checked:
-        if c is not None and c.kind == "discount" and c.discount_for_line in by_number:
-            by_number[c.discount_for_line].discounts.append(c.total)
+        if c is not None and c.kind == "discount" and c.attaches_to_line in by_number:
+            by_number[c.attaches_to_line].discounts.append(c.total)
     for c in checked:
         if c is None or c.kind != "ingredient":
             continue
@@ -670,7 +672,7 @@ def save_invoice(scope: VenueScope, checked: CheckedInvoice) -> Invoice:
                         moms_rate=c.moms_rate,
                         ingredient_id=c.ingredient.id if c.ingredient else None,
                         applies_to_line_id=(
-                            line_ids[c.discount_for_line] if c.discount_for_line else None
+                            line_ids[c.attaches_to_line] if c.attaches_to_line else None
                         ),
                     )
                 )
@@ -758,7 +760,7 @@ def invoice_out(scope: VenueScope, invoice: Invoice) -> InvoiceOut:
                 )
                 if ingredient
                 else None,
-                discount_for_line=position_of.get(line.applies_to_line_id)
+                attaches_to_line=position_of.get(line.applies_to_line_id)
                 if line.applies_to_line_id
                 else None,
                 price=LinePriceOut(

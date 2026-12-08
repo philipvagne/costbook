@@ -75,8 +75,8 @@ export default function InvoicePage() {
               </span>
             )}
             {line.price?.removed && <span>{t('invoices.priceRemoved')}</span>}
-            {line.discount_for_line !== null && (
-              <span>{t('invoices.discountOn', { n: line.discount_for_line })}</span>
+            {line.attaches_to_line !== null && (
+              <span>{t('invoices.discountOn', { n: line.attaches_to_line })}</span>
             )}
           </li>
         ))}

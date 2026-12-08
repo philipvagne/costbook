@@ -64,7 +64,7 @@ function line(position: number, extra: Record<string, unknown> = {}) {
     pack_size: '33',
     pack_unit: 'cl',
     moms_rate: null,
-    discount_for_line: null,
+    attaches_to_line: null,
     ingredient: { id: 'cola', name: 'Läsk', archived: false },
     price: {
       id: 'p1',

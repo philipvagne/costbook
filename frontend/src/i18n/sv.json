@@ -77,7 +77,7 @@
     "ingredient_required": "Välj vilken ingrediens raden gäller.",
     "ingredient_not_found": "Ingrediensen finns inte. Välj en från listan.",
     "ingredient_not_allowed": "Bara en ingrediensrad kan höra till en ingrediens.",
-    "discount_target_invalid": "Rabatten kan bara gälla en ingrediensrad ovanför.",
+    "attach_target_invalid": "Raden kan bara höra till en ingrediensrad ovanför.",
     "price_not_positive": "Efter rabatten blir priset noll eller mindre. Kontrollera beloppen.",
     "duplicate_invoice": "Du har redan sparat en faktura med samma leverantör och nummer.",
     "total_mismatch_not_acknowledged": "Summorna stämmer inte. Kryssa i rutan om du vill spara ändå.",

@@ -51,7 +51,7 @@ def freight_line(**changes) -> dict:
 def discount_line(for_line=None, **changes) -> dict:
     line = {"kind": "discount", "text": "Rabatt", "line_total": "-15,00"}
     if for_line is not None:
-        line["discount_for_line"] = for_line
+        line["attaches_to_line"] = for_line
     return {**line, **changes}
 
 

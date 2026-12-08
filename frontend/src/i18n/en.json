@@ -77,7 +77,7 @@
     "ingredient_required": "Choose which ingredient the line is for.",
     "ingredient_not_found": "That ingredient does not exist. Choose one from the list.",
     "ingredient_not_allowed": "Only an ingredient line can belong to an ingredient.",
-    "discount_target_invalid": "A discount can only apply to an ingredient line above it.",
+    "attach_target_invalid": "A line like this can only belong to an ingredient line above it.",
     "price_not_positive": "After the discount the price is zero or less. Check the amounts.",
     "duplicate_invoice": "You have already saved an invoice with the same supplier and number.",
     "total_mismatch_not_acknowledged": "The totals do not add up. Tick the box if you want to save anyway.",
