@@ -1,19 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { components } from './schema'
+import { call } from './call'
 import { api, setCsrfToken } from './client'
 import { ApiError, codeFromError } from './errors'
 import { forgetEverythingExceptMe } from './queryClient'
 
 export type Me = components['schemas']['Me']
-
-// Runs a request and turns "could not reach the server" into the same ApiError as an API error.
-async function call<T>(run: () => Promise<{ data?: T; error?: unknown; response: Response }>) {
-  try {
-    return await run()
-  } catch {
-    throw new ApiError('network')
-  }
-}
 
 // Who is signed in? null means "nobody" (the API answers 401), which is normal, not an error.
 async function fetchMe(): Promise<Me | null> {
