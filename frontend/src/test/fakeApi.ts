@@ -66,3 +66,20 @@ export function currentPrice(rounded: string, exact = rounded, unit = 'l') {
     created_at: '2026-12-01T10:00:00Z',
   }
 }
+
+export const UNITS = {
+  families: [
+    { family: 'volume', base_unit: 'ml', display_unit: 'l' },
+    { family: 'weight', base_unit: 'g', display_unit: 'kg' },
+    { family: 'count', base_unit: 'piece', display_unit: 'piece' },
+  ],
+  units: [
+    { unit: 'ml', family: 'volume', to_base: '1' },
+    { unit: 'cl', family: 'volume', to_base: '10' },
+    { unit: 'dl', family: 'volume', to_base: '100' },
+    { unit: 'l', family: 'volume', to_base: '1000' },
+    { unit: 'g', family: 'weight', to_base: '1' },
+    { unit: 'kg', family: 'weight', to_base: '1000' },
+    { unit: 'piece', family: 'count', to_base: '1' },
+  ],
+}

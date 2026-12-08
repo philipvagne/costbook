@@ -1,0 +1,66 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-width: 28rem;
+  margin: var(--space-3) 0;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  flex: 1 1 8rem;
+}
+
+.form input[type='text'],
+.form input[type='date'],
+.form select {
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font: inherit;
+  min-width: 0;
+}
+
+.form input[aria-invalid='true'],
+.form select[aria-invalid='true'] {
+  border-color: var(--error);
+}
+
+.kinds,
+.price {
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: var(--space-2) var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.kind {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.sizeRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.hint {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.error {
+  margin: 0;
+  color: var(--error);
+}
+
+.saved {
+  margin: 0;
+}
