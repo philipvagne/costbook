@@ -496,3 +496,24 @@ def test_the_declared_error_codes_are_in_the_contract():
 def test_imports_module_has_no_reference_to_a_file_name():
     source = Path(imports.__file__).read_text(encoding="utf-8")
     assert "filename" not in source.lower() and "UploadFile" not in source
+
+
+# --- The synthetic sample files (made by scripts/make_sample_pdfs.py) ---------------------------
+
+SAMPLES = Path(__file__).resolve().parents[2] / "samples" / "invoices"
+
+
+def test_the_sample_pdfs_are_valid_enough_and_give_their_scenarios(anna):
+    answers = {
+        name: upload(anna, (SAMPLES / name).read_bytes()).json()
+        for name in ("clean.pdf", "credit-note.pdf", "blanks.pdf")
+    }
+    assert answers["clean.pdf"]["document_type"] == "invoice"
+    assert answers["clean.pdf"]["draft"]["total_ex_moms"] == "4360.00"
+    assert answers["credit-note.pdf"]["document_type"] == "credit_note"
+    assert answers["blanks.pdf"]["draft"]["total_ex_moms"] is None
+
+
+def test_the_sample_pdfs_say_on_their_face_that_they_are_synthetic():
+    for pdf_file in SAMPLES.glob("*.pdf"):
+        assert b"SYNTHETIC" in pdf_file.read_bytes(), pdf_file.name
