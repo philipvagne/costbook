@@ -53,6 +53,8 @@ const INVOICE_ERROR_CODES = [
   'price_not_positive',
   'duplicate_invoice',
   'total_mismatch_not_acknowledged',
+  'pick_ingredient', // not from the API: said by the review screen itself
+  'fill_in',
 ]
 
 describe('error sentences', () => {

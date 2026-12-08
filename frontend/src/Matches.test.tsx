@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setCsrfToken } from './api/client'
 import i18n from './i18n'
@@ -54,42 +54,36 @@ const answerWith =
       ],
     })
 
-const type = (label: string | RegExp, value: string) =>
-  fireEvent.change(screen.getByLabelText(label), { target: { value } })
-const leaveText = () => fireEvent.blur(screen.getByLabelText('Text på raden'))
+const group = (name: string) => within(screen.getByRole('group', { name }))
+const typeIn = (name: string, label: string | RegExp, value: string) =>
+  fireEvent.change(group(name).getByLabelText(label), { target: { value } })
+const leaveText = (name: string) => fireEvent.blur(group(name).getByLabelText('Text på raden'))
+const kindOf = () => group('Övrig rad 1').getByLabelText('Typ av rad')
 const posts = (requests: Request[]) =>
   requests.filter((r) => r.method === 'POST' && new URL(r.url).pathname === SUGGEST)
 
-async function openForm() {
+// The screen with one "other line" added, which is where the kind is suggested.
+async function openWithOther() {
   renderApp('/v/v1/invoices/new')
   await screen.findByLabelText('Leverantör')
+  fireEvent.click(screen.getByRole('button', { name: 'Lägg till övrig rad' }))
 }
 
-describe('suggestions while typing a line', () => {
+describe('suggestions while typing an other line', () => {
   it('fills in the kind from the word lists when the person leaves the text box', async () => {
     serve({ [`POST ${SUGGEST}`]: answerWith('pant', 'words') })
-    await openForm()
-    type('Text på raden', 'Returpant')
-    leaveText()
-    await waitFor(() => expect(screen.getByLabelText('Typ av rad')).toHaveValue('pant'))
+    await openWithOther()
+    typeIn('Övrig rad 1', 'Text på raden', 'Returpant')
+    leaveText('Övrig rad 1')
+    await waitFor(() => expect(kindOf()).toHaveValue('pant'))
     expect(screen.getByText(/Föreslagen utifrån texten/)).toBeInTheDocument()
-  })
-
-  it('fills in kind, ingredient and a unit that fits from a remembered text', async () => {
-    serve({ [`POST ${SUGGEST}`]: answerWith('ingredient', 'memory', 'Mjöl') })
-    await openForm()
-    type('Text på raden', 'Vetemjöl 5kg')
-    leaveText()
-    await waitFor(() => expect(screen.getByLabelText('Ingrediens')).toHaveValue('flour'))
-    expect(screen.getByLabelText('Enhet')).toHaveValue('kg') // cl does not fit weight
-    expect(screen.getByText(/du sparade samma text förut/)).toBeInTheDocument()
   })
 
   it('sends only the one text, trimmed, with the CSRF header', async () => {
     const requests = serve({ [`POST ${SUGGEST}`]: answerWith('other', 'default') })
-    await openForm()
-    type('Text på raden', '  Okänd rad ')
-    leaveText()
+    await openWithOther()
+    typeIn('Övrig rad 1', 'Text på raden', '  Okänd rad ')
+    leaveText('Övrig rad 1')
     await waitFor(() => expect(posts(requests)).toHaveLength(1))
     expect(await posts(requests)[0].json()).toEqual({ texts: ['Okänd rad'] })
     expect(posts(requests)[0].headers.get('X-CSRF-Token')).toBe('csrf-123')
@@ -97,26 +91,26 @@ describe('suggestions while typing a line', () => {
 
   it('leaves the kind alone when nothing matched ("default")', async () => {
     const requests = serve({ [`POST ${SUGGEST}`]: answerWith('other', 'default') })
-    await openForm()
-    type('Text på raden', 'Okänd rad')
-    leaveText()
+    await openWithOther()
+    typeIn('Övrig rad 1', 'Text på raden', 'Okänd rad')
+    leaveText('Övrig rad 1')
     await waitFor(() => expect(posts(requests)).toHaveLength(1))
     await act(async () => {})
-    expect(screen.getByLabelText('Typ av rad')).toHaveValue('ingredient')
+    expect(kindOf()).toHaveValue('other')
   })
 
   it('never overwrites what the person chose', async () => {
     const requests = serve({ [`POST ${SUGGEST}`]: answerWith('pant', 'words') })
-    await openForm()
-    type('Typ av rad', 'freight') // the person decides first
-    type('Text på raden', 'Returpant')
-    leaveText()
+    await openWithOther()
+    typeIn('Övrig rad 1', 'Typ av rad', 'freight') // the person decides first
+    typeIn('Övrig rad 1', 'Text på raden', 'Returpant')
+    leaveText('Övrig rad 1')
     await act(async () => {})
     expect(posts(requests)).toHaveLength(0) // not even asked
-    expect(screen.getByLabelText('Typ av rad')).toHaveValue('freight')
+    expect(kindOf()).toHaveValue('freight')
   })
 
-  it('ignores an answer that arrives after the text was changed or the kind chosen', async () => {
+  it('ignores an answer that arrives after the person chose the kind', async () => {
     let release: () => void = () => {}
     const slow = new Promise<void>((resolve) => (release = resolve))
     serve({
@@ -125,50 +119,77 @@ describe('suggestions while typing a line', () => {
         return answerWith('pant', 'words')()
       },
     })
-    await openForm()
-    type('Text på raden', 'Returpant')
-    leaveText()
-    type('Typ av rad', 'discount') // the person decides while the answer is on its way
+    await openWithOther()
+    typeIn('Övrig rad 1', 'Text på raden', 'Returpant')
+    leaveText('Övrig rad 1')
+    typeIn('Övrig rad 1', 'Typ av rad', 'discount') // decided while the answer is on its way
     release()
     await act(async () => {})
-    expect(screen.getByLabelText('Typ av rad')).toHaveValue('discount')
+    expect(kindOf()).toHaveValue('discount')
   })
 
   it('takes back an old suggestion when the edited text matches nothing', async () => {
     let answer = answerWith('pant', 'words')
     serve({ [`POST ${SUGGEST}`]: () => answer() })
-    await openForm()
-    type('Text på raden', 'Returpant')
-    leaveText()
-    await waitFor(() => expect(screen.getByLabelText('Typ av rad')).toHaveValue('pant'))
+    await openWithOther()
+    typeIn('Övrig rad 1', 'Text på raden', 'Returpant')
+    leaveText('Övrig rad 1')
+    await waitFor(() => expect(kindOf()).toHaveValue('pant'))
     answer = answerWith('other', 'default')
-    type('Text på raden', 'Banan lådor')
-    leaveText()
-    await waitFor(() => expect(screen.getByLabelText('Typ av rad')).toHaveValue('ingredient'))
+    typeIn('Övrig rad 1', 'Text på raden', 'Banan lådor')
+    leaveText('Övrig rad 1')
+    await waitFor(() => expect(kindOf()).toHaveValue('other'))
     expect(screen.queryByText(/Föreslagen utifrån texten/)).not.toBeInTheDocument()
   })
 
   it('does nothing for an empty text, and quietly survives a failing answer', async () => {
     const requests = serve({ [`POST ${SUGGEST}`]: () => apiError(500, 'boom') })
-    await openForm()
-    leaveText()
+    await openWithOther()
+    leaveText('Övrig rad 1')
     await act(async () => {})
     expect(posts(requests)).toHaveLength(0)
-    type('Text på raden', 'Returpant')
-    leaveText()
+    typeIn('Övrig rad 1', 'Text på raden', 'Returpant')
+    leaveText('Övrig rad 1')
     await waitFor(() => expect(posts(requests)).toHaveLength(1))
     await act(async () => {})
-    expect(screen.getByLabelText('Typ av rad')).toHaveValue('ingredient')
+    expect(kindOf()).toHaveValue('other')
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
+})
 
-  it('suggests the kind but no ingredient when the remembered one is archived', async () => {
+describe('a remembered text on an ingredient line', () => {
+  async function open() {
+    renderApp('/v/v1/invoices/new')
+    await screen.findByLabelText('Leverantör')
+  }
+
+  it('fills in the ingredient and a unit that fits, when none is chosen yet', async () => {
+    serve({ [`POST ${SUGGEST}`]: answerWith('ingredient', 'memory', 'Mjöl') })
+    await open()
+    typeIn('Rad 1', 'Text på raden', 'Vetemjöl 5kg')
+    leaveText('Rad 1')
+    await waitFor(() => expect(group('Rad 1').getByLabelText('Ingrediens')).toHaveValue('Mjöl'))
+    expect(group('Rad 1').getByLabelText('Enhet')).toHaveValue('kg') // cl does not fit weight
+  })
+
+  it('does not replace an ingredient the person already chose', async () => {
+    const requests = serve({ [`POST ${SUGGEST}`]: answerWith('ingredient', 'memory', 'Mjöl') })
+    await open()
+    typeIn('Rad 1', 'Ingrediens', 'Läsk')
+    typeIn('Rad 1', 'Text på raden', 'Vetemjöl 5kg')
+    leaveText('Rad 1')
+    await act(async () => {})
+    expect(posts(requests)).toHaveLength(0)
+    expect(group('Rad 1').getByLabelText('Ingrediens')).toHaveValue('Läsk')
+  })
+
+  it('fills in nothing when the remembered ingredient is archived or gone', async () => {
     serve({ [`POST ${SUGGEST}`]: answerWith('ingredient', 'memory') })
-    await openForm()
-    type('Text på raden', 'Läsk 33cl')
-    leaveText()
-    await waitFor(() => expect(screen.getByText(/du sparade samma text förut/)).toBeInTheDocument())
-    expect(screen.getByLabelText('Ingrediens')).toHaveValue('')
+    await open()
+    typeIn('Rad 1', 'Text på raden', 'Läsk 33cl')
+    leaveText('Rad 1')
+    await act(async () => {})
+    expect(group('Rad 1').getByLabelText('Ingrediens')).toHaveValue('')
   })
 })
 
@@ -254,9 +275,9 @@ describe('a session that ended on every new call', () => {
 
   it('a suggestion', async () => {
     serve({ [`POST ${SUGGEST}`]: NOT_SIGNED_IN })
-    await openForm()
-    type('Text på raden', 'Returpant')
-    leaveText()
+    await openWithOther()
+    typeIn('Övrig rad 1', 'Text på raden', 'Returpant')
+    leaveText('Övrig rad 1')
     await expectLogin()
   })
 })

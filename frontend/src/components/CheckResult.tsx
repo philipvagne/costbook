@@ -2,13 +2,13 @@ import { useTranslation } from 'react-i18next'
 import type { CheckAnswer } from '../api/invoices'
 import { withDecimalSeparator } from '../lib/format'
 import { priceSentence } from '../lib/priceText'
-import styles from './InvoiceForm.module.css'
+import styles from './InvoiceReview.module.css'
 
-type Props = { result: CheckAnswer; typedTotal: string }
+type Props = { result: CheckAnswer }
 
 // What the API found when it checked the draft. Every number here came from the API: this
 // component only picks the words and puts a decimal comma in Swedish.
-export default function CheckResult({ result, typedTotal }: Props) {
+export default function CheckResult({ result }: Props) {
   const { t, i18n } = useTranslation()
   const kr = (amount: string) =>
     t('invoices.kr', { amount: withDecimalSeparator(amount, i18n.language) })
@@ -23,9 +23,13 @@ export default function CheckResult({ result, typedTotal }: Props) {
         <dt>{t('invoices.linesSum')}</dt>
         <dd>{kr(result.lines_sum)}</dd>
         <dt>{t('invoices.typedTotal')}</dt>
-        <dd>{typedTotal.trim() === '' ? t('invoices.notFilledIn') : kr(typedTotal)}</dd>
-        <dt>{t('invoices.difference')}</dt>
-        <dd className={result.mismatch ? styles.bad : undefined}>{kr(result.difference)}</dd>
+        <dd>{result.total_given ? kr(result.total_ex_moms) : t('invoices.notFilledIn')}</dd>
+        {result.total_given && (
+          <>
+            <dt>{t('invoices.difference')}</dt>
+            <dd className={result.mismatch ? styles.bad : undefined}>{kr(result.difference)}</dd>
+          </>
+        )}
         {result.to_pay_difference !== null && (
           <>
             <dt>{t('invoices.toPayDifference')}</dt>
@@ -40,7 +44,11 @@ export default function CheckResult({ result, typedTotal }: Props) {
         )}
       </dl>
       <p role="status" className={result.mismatch ? styles.bad : undefined}>
-        {result.mismatch ? t('invoices.mismatchText') : t('invoices.matchesText')}
+        {!result.total_given
+          ? t('invoices.review.notCompared')
+          : result.mismatch
+            ? t('invoices.mismatchText')
+            : t('invoices.matchesText')}
       </p>
       {priced.length > 0 && (
         <ul className={styles.plainList}>

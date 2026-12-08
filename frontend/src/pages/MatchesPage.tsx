@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router-dom'
 import { useForgetMatch, useMatches } from '../api/matches'
 import ErrorMessage from '../components/ErrorMessage'
-import styles from '../components/InvoiceForm.module.css'
+import styles from '../components/InvoiceReview.module.css'
 import LoadError from '../components/LoadError'
 import { useGuardedSend } from '../lib/useGuardedSend'
 

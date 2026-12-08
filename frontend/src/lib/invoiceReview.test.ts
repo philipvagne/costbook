@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { Ingredient } from '../api/ingredients'
-import { emptyHeader } from './invoiceDraft'
 import {
   activeItems,
   blockers,
   domId,
+  emptyHeader,
   emptyItem,
   emptyOther,
   ingredientNamed,

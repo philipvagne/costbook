@@ -81,7 +81,9 @@
     "price_not_positive": "Efter rabatten blir priset noll eller mindre. Kontrollera beloppen.",
     "duplicate_invoice": "Du har redan sparat en faktura med samma leverantör och nummer.",
     "total_mismatch_not_acknowledged": "Summorna stämmer inte. Kryssa i rutan om du vill spara ändå.",
-    "invalid_invoice": "Något på fakturan stämmer inte."
+    "invalid_invoice": "Något på fakturan stämmer inte.",
+    "pick_ingredient": "Välj en ingrediens",
+    "fill_in": "Fyll i den här rutan."
   },
   "welcome": {
     "title": "Välkommen! Vad heter ditt ställe?",
@@ -187,7 +189,7 @@
     "numberHint": "Lämna tomt om fakturan saknar nummer.",
     "dateLabel": "Fakturadatum",
     "totalExMomsLabel": "Totalt utan moms (kr)",
-    "totalExMomsHint": "Så som det står på fakturan.",
+    "totalExMomsHint": "Valfritt. Skriv totalen som den står på fakturan, så jämför appen den med raderna.",
     "momsTotalLabel": "Moms totalt (kr)",
     "roundingLabel": "Öresavrundning (kr)",
     "totalToPayLabel": "Att betala (kr)",
@@ -263,6 +265,36 @@
     "suggested": {
       "memory": "Föreslagen: du sparade samma text förut. Ändra om det inte stämmer.",
       "words": "Föreslagen utifrån texten. Ändra om det inte stämmer."
+    },
+    "review": {
+      "moreHeader": "Fler uppgifter från fakturan",
+      "more": "Fler uppgifter (text, moms, pant)",
+      "textHint": "Lämna tomt så används ingrediensens namn.",
+      "othersTitle": "Övriga rader – räknas inte in i ingrediensernas pris",
+      "othersEmpty": "Pant, frakt och rabatt som står på fakturan lägger du in här.",
+      "addOther": "Lägg till övrig rad",
+      "otherHeading": "Övrig rad {{n}}",
+      "removeOther": "Ta bort övrig rad {{n}}",
+      "appliesLabel": "Gäller",
+      "appliesHint": {
+        "pant": "Valfritt. Välj raden som pantet hör till.",
+        "discount": "Valfritt. Välj en ingrediensrad så räknas rabatten av från just den ingrediensens pris."
+      },
+      "waiting": "Kontrollen körs av sig själv när alla rader är ifyllda.",
+      "notCompared": "Totalen har inte jämförts med fakturan.",
+      "cannotSave": "Du kan inte spara än:",
+      "showMe": "Visa var",
+      "blocker": {
+        "supplier": "skriv leverantörens namn.",
+        "noLines": "lägg till minst en rad.",
+        "ingredient": "rad {{n}}: välj en ingrediens.",
+        "packs": "rad {{n}}: fyll i antal förpackningar.",
+        "size": "rad {{n}}: fyll i storleken.",
+        "total": "rad {{n}}: fyll i beloppet.",
+        "otherText": "övrig rad {{n}}: skriv en text.",
+        "otherTotal": "övrig rad {{n}}: fyll i beloppet.",
+        "mismatch": "summorna stämmer inte. Kryssa i rutan om du vill spara ändå."
+      }
     }
   },
   "matches": {

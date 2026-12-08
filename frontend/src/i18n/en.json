@@ -81,7 +81,9 @@
     "price_not_positive": "After the discount the price is zero or less. Check the amounts.",
     "duplicate_invoice": "You have already saved an invoice with the same supplier and number.",
     "total_mismatch_not_acknowledged": "The totals do not add up. Tick the box if you want to save anyway.",
-    "invalid_invoice": "Something on the invoice is not right."
+    "invalid_invoice": "Something on the invoice is not right.",
+    "pick_ingredient": "Choose an ingredient",
+    "fill_in": "Fill in this box."
   },
   "welcome": {
     "title": "Welcome! What is your place called?",
@@ -187,7 +189,7 @@
     "numberHint": "Leave empty if the invoice has no number.",
     "dateLabel": "Invoice date",
     "totalExMomsLabel": "Total without moms (kr)",
-    "totalExMomsHint": "As printed on the invoice.",
+    "totalExMomsHint": "Optional. Type the total as printed on the invoice and the app compares it with the lines.",
     "momsTotalLabel": "Moms in total (kr)",
     "roundingLabel": "Rounding (kr)",
     "totalToPayLabel": "To pay (kr)",
@@ -263,6 +265,36 @@
     "suggested": {
       "memory": "Suggested: you saved the same text before. Change it if it is wrong.",
       "words": "Suggested from the text. Change it if it is wrong."
+    },
+    "review": {
+      "moreHeader": "More details from the invoice",
+      "more": "More details (text, VAT, deposit)",
+      "textHint": "Leave empty to use the ingredient's name.",
+      "othersTitle": "Other lines – not counted in the ingredients' prices",
+      "othersEmpty": "Deposit, freight and discounts printed on the invoice go here.",
+      "addOther": "Add other line",
+      "otherHeading": "Other line {{n}}",
+      "removeOther": "Remove other line {{n}}",
+      "appliesLabel": "Applies to",
+      "appliesHint": {
+        "pant": "Optional. Choose the line the deposit belongs to.",
+        "discount": "Optional. Choose an ingredient line and the discount is taken off that ingredient's price."
+      },
+      "waiting": "The check runs by itself once every line is filled in.",
+      "notCompared": "The total has not been compared with the invoice.",
+      "cannotSave": "You cannot save yet:",
+      "showMe": "Show me where",
+      "blocker": {
+        "supplier": "write the supplier's name.",
+        "noLines": "add at least one line.",
+        "ingredient": "line {{n}}: choose an ingredient.",
+        "packs": "line {{n}}: fill in the number of packs.",
+        "size": "line {{n}}: fill in the size.",
+        "total": "line {{n}}: fill in the amount.",
+        "otherText": "other line {{n}}: write a text.",
+        "otherTotal": "other line {{n}}: fill in the amount.",
+        "mismatch": "the totals do not match. Tick the box if you want to save anyway."
+      }
     }
   },
   "matches": {

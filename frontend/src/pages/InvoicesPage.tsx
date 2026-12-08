@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router-dom'
 import { useInvoices } from '../api/invoices'
 import LoadError from '../components/LoadError'
-import styles from '../components/InvoiceForm.module.css'
+import styles from '../components/InvoiceReview.module.css'
 import { withDecimalSeparator } from '../lib/format'
 
 // The venue's saved invoices, newest first (the API orders them).

@@ -5,7 +5,7 @@ import { useCreateIngredient, useIngredients, useUnits } from '../api/ingredient
 import { useCheckInvoice, useSaveInvoice } from '../api/invoices'
 import { useSuggest } from '../api/matches'
 import IngredientForm from '../components/IngredientForm'
-import InvoiceForm from '../components/InvoiceForm'
+import InvoiceReview from '../components/InvoiceReview'
 import LoadError from '../components/LoadError'
 import { stockholmToday } from '../lib/format'
 
@@ -46,7 +46,7 @@ export default function NewInvoicePage() {
       <h2>{t('invoices.newTitle')}</h2>
       <p>{t('invoices.draftNotice')}</p>
       <p>{t('invoices.limits')}</p>
-      <InvoiceForm
+      <InvoiceReview
         venueId={venueId}
         check={check}
         save={save}

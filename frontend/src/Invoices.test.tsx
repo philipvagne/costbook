@@ -97,6 +97,8 @@ function invoiceOut(extra: Record<string, unknown> = {}) {
 }
 
 const CHECKED = {
+  total_ex_moms: '1056',
+  total_given: true,
   lines_sum: '1056',
   difference: '0',
   mismatch: false,
@@ -133,12 +135,14 @@ function type(label: string | RegExp, value: string) {
   fireEvent.change(screen.getByLabelText(label), { target: { value } })
 }
 
+// Longer than the pause before the automatic check (500 ms).
+const SLOW = { timeout: 4000 }
+
 async function fillOneLine() {
   await screen.findByLabelText('Leverantör')
   type('Leverantör', 'Dryckesgrossisten AB')
   type('Totalt utan moms (kr)', '1056')
-  type('Text på raden', 'Läsk 24x33cl')
-  type('Ingrediens', 'cola')
+  type('Ingrediens', 'Läsk')
   type('Antal förpackningar', '96')
   type('Storlek per förpackning', '33')
   type(/Radens belopp/, '1056')
@@ -179,38 +183,52 @@ describe('the invoice list', () => {
   })
 })
 
-describe('typing in an invoice', () => {
-  it('lets the unit list follow the chosen ingredient and hides amounts on other kinds', async () => {
+const group = (name: string) => within(screen.getByRole('group', { name }))
+
+describe('the review screen, typed by hand', () => {
+  it('lets the unit list follow the chosen ingredient, and keeps a unit that still fits', async () => {
     serve()
     renderApp('/v/v1/invoices/new')
     await screen.findByLabelText('Leverantör')
-    type('Ingrediens', 'cola')
-    const unit = screen.getByLabelText('Enhet')
-    expect(
-      within(unit)
-        .getAllByRole('option')
-        .map((o) => o.textContent),
-    ).toEqual(['ml', 'cl', 'dl', 'l'])
-    type('Ingrediens', 'flour')
-    expect(
+    expect(screen.getByLabelText('Enhet')).toBeDisabled() // nothing chosen yet
+    type('Ingrediens', 'Läsk')
+    const units = () =>
       within(screen.getByLabelText('Enhet'))
         .getAllByRole('option')
-        .map((o) => o.textContent),
-    ).toEqual(['g', 'kg'])
-    expect(screen.getByLabelText('Enhet')).toHaveValue('kg') // the old cl does not fit weight
-    type('Typ av rad', 'pant')
-    expect(screen.queryByLabelText('Antal förpackningar')).not.toBeInTheDocument()
-    expect(screen.queryByLabelText('Ingrediens')).not.toBeInTheDocument()
+        .map((o) => o.textContent)
+    expect(units()).toEqual(['ml', 'cl', 'dl', 'l'])
+    type('Enhet', 'dl')
+    type('Ingrediens', 'mjöl') // any case works
+    expect(units()).toEqual(['g', 'kg'])
+    expect(screen.getByLabelText('Enhet')).toHaveValue('kg') // dl does not fit weight
+    type('Ingrediens', 'Läsk')
+    expect(screen.getByLabelText('Enhet')).toHaveValue('cl') // the default again
   })
 
-  it('check sends the draft as text and shows only what the API worked out', async () => {
+  it('has four boxes per ingredient line, the rest behind "more", and a list of names', async () => {
+    serve()
+    renderApp('/v/v1/invoices/new')
+    await screen.findByLabelText('Leverantör')
+    const row = group('Rad 1')
+    for (const label of ['Ingrediens', 'Antal förpackningar', 'Storlek per förpackning', 'Enhet']) {
+      expect(row.getByLabelText(label)).toBeInTheDocument()
+    }
+    const more = screen.getByText('Fler uppgifter (text, moms, pant)').closest('details')
+    expect(more).not.toHaveAttribute('open')
+    const options = document.querySelectorAll('#ingredient-names option')
+    expect(Array.from(options).map((o) => o.getAttribute('value'))).toEqual(['Läsk', 'Mjöl'])
+    expect(screen.getByLabelText('Ingrediens')).toHaveAttribute('list', 'ingredient-names')
+  })
+
+  it('checks by itself after a pause, sends the draft as text and shows what the API worked out', async () => {
     const requests = serve({ [`POST ${BASE}/check`]: () => json(CHECKED) })
     renderApp('/v/v1/invoices/new')
     await fillOneLine()
-    click('Kontrollera')
-    expect(await screen.findByText('Raderna stämmer med totalen.')).toBeInTheDocument()
+    expect(sent(requests, `POST ${BASE}/check`)).toHaveLength(0) // not at once
+    expect(await screen.findByText('Raderna stämmer med totalen.', {}, SLOW)).toBeInTheDocument()
     expect(screen.getByText('33,33 kr per l')).toBeInTheDocument()
     expect(screen.getByText('Betalt: 1056 kr')).toBeInTheDocument()
+    expect(sent(requests, `POST ${BASE}/check`)).toHaveLength(1) // one check for the whole typing
     const [request] = sent(requests, `POST ${BASE}/check`)
     expect(request.headers.get('X-CSRF-Token')).toBe('csrf-123')
     expect(await request.json()).toMatchObject({
@@ -220,6 +238,7 @@ describe('typing in an invoice', () => {
         {
           kind: 'ingredient',
           ingredient_id: 'cola',
+          text: 'Läsk', // no text typed: the ingredient's name
           packs: '96',
           pack_size: '33',
           pack_unit: 'cl',
@@ -227,19 +246,108 @@ describe('typing in an invoice', () => {
         },
       ],
     })
-    expect(sent(requests, `POST ${BASE}`)).toHaveLength(0) // check saves nothing
+    expect(sent(requests, `POST ${BASE}`)).toHaveLength(0) // a check saves nothing
   })
 
-  it('shows the difference and asks for a tick before saving a mismatch', async () => {
+  it('does not check a draft that is still being filled in', async () => {
+    const requests = serve({ [`POST ${BASE}/check`]: () => json(CHECKED) })
+    renderApp('/v/v1/invoices/new')
+    await screen.findByLabelText('Leverantör')
+    type('Leverantör', 'Grossisten')
+    type('Ingrediens', 'Läsk')
+    type('Antal förpackningar', '96') // size and amount are still missing
+    expect(screen.getByText(/Kontrollen körs av sig själv/)).toBeInTheDocument()
+    await new Promise((resolve) => setTimeout(resolve, 800))
+    expect(sent(requests, `POST ${BASE}/check`)).toHaveLength(0)
+  })
+
+  it('leaves the total out when it is blank and says it was not compared', async () => {
+    const requests = serve({
+      [`POST ${BASE}/check`]: () => json({ ...CHECKED, total_given: false }),
+    })
+    renderApp('/v/v1/invoices/new')
+    await fillOneLine()
+    type('Totalt utan moms (kr)', '')
+    expect(
+      await screen.findByText('Totalen har inte jämförts med fakturan.', {}, SLOW),
+    ).toBeInTheDocument()
+    const body = await sent(requests, `POST ${BASE}/check`).at(-1)!.json()
+    expect('total_ex_moms' in body).toBe(false)
+  })
+
+  it('never lets an old answer replace a newer one', async () => {
+    const release: Array<() => void> = []
+    let calls = 0
+    serve({
+      [`POST ${BASE}/check`]: async () => {
+        const mine = ++calls
+        await new Promise<void>((resolve) => release.push(resolve))
+        return json({ ...CHECKED, lines_sum: mine === 1 ? '111' : '222' })
+      },
+    })
+    renderApp('/v/v1/invoices/new')
+    await fillOneLine()
+    await waitFor(() => expect(release).toHaveLength(1), SLOW) // the first check is on its way
+    type('Storlek per förpackning', '50') // the draft changes while it travels
+    await waitFor(() => expect(release).toHaveLength(2), SLOW)
+    release[1]() // the NEWER answer arrives first ...
+    expect(await screen.findByText('222 kr')).toBeInTheDocument()
+    release[0]() // ... and the old one afterwards
+    await act(async () => {})
+    expect(screen.getByText('222 kr')).toBeInTheDocument()
+    expect(screen.queryByText('111 kr')).not.toBeInTheDocument()
+  })
+
+  it('throws away an old answer as soon as anything is edited', async () => {
+    serve({ [`POST ${BASE}/check`]: () => json(CHECKED) })
+    renderApp('/v/v1/invoices/new')
+    await fillOneLine()
+    await screen.findByText('Raderna stämmer med totalen.', {}, SLOW)
+    type('Totalt utan moms (kr)', '1')
+    await waitFor(() =>
+      expect(screen.queryByText('Raderna stämmer med totalen.')).not.toBeInTheDocument(),
+    )
+  })
+
+  it('shows no red message for a box until the person has left it', async () => {
+    serve()
+    renderApp('/v/v1/invoices/new')
+    await screen.findByLabelText('Leverantör')
+    type('Ingrediens', 'Lä') // matches no ingredient
+    type('Antal förpackningar', '')
+    expect(screen.queryByText('Välj en ingrediens')).not.toBeInTheDocument()
+    fireEvent.blur(screen.getByLabelText('Ingrediens'))
+    expect(screen.getByText('Välj en ingrediens')).toBeInTheDocument()
+    expect(screen.getByLabelText('Ingrediens')).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.queryByText('Fyll i den här rutan.')).not.toBeInTheDocument() // packs not left
+  })
+
+  it('keeps Save off, says why in plain words, and shows where', async () => {
+    serve()
+    renderApp('/v/v1/invoices/new')
+    await screen.findByLabelText('Leverantör')
+    expect(screen.getByRole('button', { name: 'Spara faktura' })).toBeDisabled()
+    expect(screen.getByText(/Du kan inte spara än: skriv leverantörens namn/)).toBeInTheDocument()
+    type('Leverantör', 'Grossisten')
+    type('Ingrediens', 'Okänd')
+    expect(screen.getByText(/rad 1: välj en ingrediens/)).toBeInTheDocument()
+    click('Visa var')
+    expect(screen.getByLabelText('Ingrediens')).toHaveFocus()
+    expect(screen.getByText('Välj en ingrediens')).toBeInTheDocument() // now shown
+  })
+
+  it('asks for a tick before saving a mismatch, and sends it', async () => {
     const requests = serve({
       [`POST ${BASE}/check`]: () => json({ ...CHECKED, difference: '-16', mismatch: true }),
       [`POST ${BASE}`]: () => json(invoiceOut(), 201),
     })
     renderApp('/v/v1/invoices/new')
     await fillOneLine()
-    click('Kontrollera')
-    expect(await screen.findByText(/Summorna stämmer inte\. Kolla raderna/)).toBeInTheDocument()
+    expect(
+      await screen.findByText(/Summorna stämmer inte\. Kolla raderna/, {}, SLOW),
+    ).toBeInTheDocument()
     expect(screen.getByText('-16 kr')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Spara faktura' })).toBeDisabled()
     fireEvent.click(screen.getByLabelText(/Spara fakturan ändå/))
     click('Spara faktura')
     expect(await screen.findByRole('heading', { name: /Dryckesgrossisten AB/ })).toBeInTheDocument()
@@ -248,9 +356,9 @@ describe('typing in an invoice', () => {
     })
   })
 
-  it('puts each problem next to its own box and moves the cursor to the first', async () => {
+  it('puts each problem from a refused save next to its own box and moves the cursor to the first', async () => {
     serve({
-      [`POST ${BASE}/check`]: () =>
+      [`POST ${BASE}`]: () =>
         json(
           {
             detail: {
@@ -258,7 +366,6 @@ describe('typing in an invoice', () => {
               problems: [
                 { line: null, field: 'supplier_name', code: 'invalid_supplier' },
                 { line: 1, field: 'packs', code: 'invalid_packs' },
-                { line: 1, field: 'ingredient_id', code: 'ingredient_required' },
               ],
             },
           },
@@ -266,29 +373,45 @@ describe('typing in an invoice', () => {
         ),
     })
     renderApp('/v/v1/invoices/new')
-    await screen.findByLabelText('Leverantör')
-    click('Kontrollera')
+    await fillOneLine()
+    click('Spara faktura')
     const supplier = await screen.findByLabelText('Leverantör')
     await waitFor(() => expect(supplier).toHaveFocus())
     expect(supplier).toHaveAttribute('aria-invalid', 'true')
     expect(screen.getByText('Skriv leverantörens namn, högst 100 tecken.')).toBeInTheDocument()
     expect(screen.getByLabelText('Antal förpackningar')).toHaveAttribute('aria-invalid', 'true')
-    expect(
-      screen.getByText('Antal förpackningar ska vara ett helt tal, 1–10 000.'),
-    ).toBeInTheDocument()
-    expect(screen.getByText('Välj vilken ingrediens raden gäller.')).toBeInTheDocument()
     expect(screen.getByLabelText('Totalt utan moms (kr)')).not.toHaveAttribute('aria-invalid')
   })
 
-  it('warns about an invoice that is already saved, but still lets it be checked', async () => {
+  it('shows a problem the check found only for a box that was left', async () => {
+    serve({
+      [`POST ${BASE}/check`]: () =>
+        json(
+          {
+            detail: {
+              code: 'invalid_invoice',
+              problems: [{ line: 1, field: 'packs', code: 'invalid_packs' }],
+            },
+          },
+          422,
+        ),
+    })
+    renderApp('/v/v1/invoices/new')
+    await fillOneLine()
+    await act(async () => await new Promise((resolve) => setTimeout(resolve, 900)))
+    expect(screen.getByLabelText('Antal förpackningar')).not.toHaveAttribute('aria-invalid')
+    fireEvent.blur(screen.getByLabelText('Antal förpackningar'))
+    expect(screen.getByLabelText('Antal förpackningar')).toHaveAttribute('aria-invalid', 'true')
+  })
+
+  it('warns about an invoice that is already saved', async () => {
     serve({
       [`POST ${BASE}/check`]: () =>
         json({ ...CHECKED, warnings: [{ code: 'duplicate_invoice', line: null }] }),
     })
     renderApp('/v/v1/invoices/new')
     await fillOneLine()
-    click('Kontrollera')
-    expect(await screen.findByText(/redan sparat en faktura/)).toBeInTheDocument()
+    expect(await screen.findByText(/redan sparat en faktura/, {}, SLOW)).toBeInTheDocument()
   })
 
   it('saves once even when the button is pressed twice, and keeps nothing in browser storage', async () => {
@@ -302,7 +425,6 @@ describe('typing in an invoice', () => {
     })
     renderApp('/v/v1/invoices/new')
     await fillOneLine()
-    // (The button is also disabled at once, so this shows the outcome, not which guard did it.)
     const save = screen.getByRole('button', { name: 'Spara faktura' })
     fireEvent.click(save)
     fireEvent.click(save)
@@ -323,50 +445,13 @@ describe('typing in an invoice', () => {
     ).toBeInTheDocument()
   })
 
-  it('shows the tick box when a save is refused for a mismatch, even without a check first', async () => {
+  it('shows the tick box when a save is refused for a mismatch, even before a check answered', async () => {
     serve({ [`POST ${BASE}`]: () => apiError(422, 'total_mismatch_not_acknowledged') })
     renderApp('/v/v1/invoices/new')
     await fillOneLine()
     click('Spara faktura')
     expect(await screen.findByLabelText(/Spara fakturan ändå/)).toBeInTheDocument()
-    expect(screen.getByText(/Kryssa i rutan/)).toBeInTheDocument()
-  })
-
-  it('throws away an old check and old errors as soon as anything is edited', async () => {
-    serve({ [`POST ${BASE}/check`]: () => json(CHECKED) })
-    renderApp('/v/v1/invoices/new')
-    await fillOneLine()
-    click('Kontrollera')
-    await screen.findByText('Raderna stämmer med totalen.')
-    await waitFor(() => expect(screen.getByLabelText('Leverantör')).toBeEnabled()) // request finished
-    type('Totalt utan moms (kr)', '1')
-    await waitFor(() =>
-      expect(screen.queryByText('Raderna stämmer med totalen.')).not.toBeInTheDocument(),
-    )
-  })
-
-  it('keeps the unit when the ingredient is changed to one of the same kind and back', async () => {
-    serve()
-    renderApp('/v/v1/invoices/new')
-    await screen.findByLabelText('Leverantör')
-    type('Ingrediens', 'cola')
-    type('Enhet', 'dl')
-    type('Ingrediens', 'flour')
-    expect(screen.getByLabelText('Enhet')).toHaveValue('kg')
-    type('Ingrediens', 'cola')
-    expect(screen.getByLabelText('Enhet')).toHaveValue('cl') // weight unit does not fit: default
-  })
-
-  it('clears a discount when the line it pointed at stops being an ingredient line', async () => {
-    serve()
-    renderApp('/v/v1/invoices/new')
-    await screen.findByLabelText('Leverantör')
-    click('Lägg till rad')
-    fireEvent.change(screen.getAllByLabelText('Typ av rad')[1], { target: { value: 'discount' } })
-    fireEvent.change(screen.getByLabelText('Rabatten gäller'), { target: { value: '1' } })
-    expect(screen.getByLabelText('Rabatten gäller')).toHaveValue('1')
-    fireEvent.change(screen.getAllByLabelText('Typ av rad')[0], { target: { value: 'pant' } })
-    expect(screen.getByLabelText('Rabatten gäller')).toHaveValue('')
+    expect(screen.getByRole('alert')).toHaveTextContent(/Kryssa i rutan/) // the error, and the reason line
   })
 
   it('sends a pant amount typed on an ingredient line as a pant line attached to it', async () => {
@@ -374,65 +459,26 @@ describe('typing in an invoice', () => {
     renderApp('/v/v1/invoices/new')
     await fillOneLine()
     type('Pant för raden (kr)', '96')
-    click('Kontrollera')
-    await screen.findByText('Raderna stämmer med totalen.')
-    const body = await sent(requests, `POST ${BASE}/check`)[0].json()
+    await screen.findByText('Raderna stämmer med totalen.', {}, SLOW)
+    const body = await sent(requests, `POST ${BASE}/check`).at(-1)!.json()
     expect(body.lines).toHaveLength(2) // the typed line, then the attached pant
     expect(body.lines[0]).toMatchObject({ kind: 'ingredient', line_total: '1056' })
     expect(body.lines[1]).toMatchObject({
       kind: 'pant',
       line_total: '96',
       attaches_to_line: 1,
-      text: 'Pant Läsk 24x33cl',
+      text: 'Pant Läsk',
     })
   })
 
-  it('maps a problem on the second extra pant line to the right line, skipping lines without pant', async () => {
+  it('shows a problem on the attached pant line at the pant box of its own row, opened', async () => {
     serve({
-      [`POST ${BASE}/check`]: () =>
+      [`POST ${BASE}`]: () =>
         json(
           {
             detail: {
               code: 'invalid_invoice',
-              // 3 typed lines; extra pant lines are 4 (for line 1) and 5 (for line 3)
-              problems: [{ line: 5, field: 'line_total', code: 'invalid_price' }],
-            },
-          },
-          422,
-        ),
-    })
-    renderApp('/v/v1/invoices/new')
-    await fillOneLine()
-    click('Lägg till rad')
-    click('Lägg till rad')
-    const pantBoxes = () => screen.getAllByLabelText('Pant för raden (kr)')
-    fireEvent.change(pantBoxes()[0], { target: { value: '96' } })
-    fireEvent.change(pantBoxes()[2], { target: { value: 'abc' } })
-    click('Kontrollera')
-    await waitFor(() => expect(pantBoxes()[2]).toHaveAttribute('aria-invalid', 'true'))
-    expect(pantBoxes()[0]).not.toHaveAttribute('aria-invalid')
-    expect(pantBoxes()[1]).not.toHaveAttribute('aria-invalid')
-  })
-
-  it('sends no pant line when the pant box is empty, and only ingredient lines have the box', async () => {
-    const requests = serve({ [`POST ${BASE}/check`]: () => json(CHECKED) })
-    renderApp('/v/v1/invoices/new')
-    await fillOneLine()
-    click('Kontrollera')
-    await screen.findByText('Raderna stämmer med totalen.')
-    expect((await sent(requests, `POST ${BASE}/check`)[0].json()).lines).toHaveLength(1)
-    type('Typ av rad', 'pant')
-    expect(screen.queryByLabelText('Pant för raden (kr)')).not.toBeInTheDocument()
-  })
-
-  it('shows a problem on the attached pant line at the pant box of its own line', async () => {
-    serve({
-      [`POST ${BASE}/check`]: () =>
-        json(
-          {
-            detail: {
-              code: 'invalid_invoice',
-              // line 2 is the pant line the form added after its one typed line
+              // line 2 is the pant line made from the pant box of the one typed line
               problems: [{ line: 2, field: 'line_total', code: 'invalid_price' }],
             },
           },
@@ -442,28 +488,53 @@ describe('typing in an invoice', () => {
     renderApp('/v/v1/invoices/new')
     await fillOneLine()
     type('Pant för raden (kr)', 'abc')
-    click('Kontrollera')
+    click('Spara faktura')
     const box = await screen.findByLabelText('Pant för raden (kr)')
     await waitFor(() => expect(box).toHaveFocus())
     expect(box).toHaveAttribute('aria-invalid', 'true')
+    expect(box.closest('details')).toHaveAttribute('open') // the message is not hidden
     expect(screen.getByText('Priset stämmer inte. Skriv till exempel 312,50.')).toBeInTheDocument()
   })
 
-  it('removing a line keeps the numbers right for a discount that points at a later line', async () => {
+  it('keeps a discount pointing at the same item when an earlier item is removed', async () => {
+    const requests = serve({ [`POST ${BASE}/check`]: () => json(CHECKED) })
+    renderApp('/v/v1/invoices/new')
+    await fillOneLine()
+    click('Lägg till rad')
+    const second = group('Rad 2')
+    fireEvent.change(second.getByLabelText('Ingrediens'), { target: { value: 'Mjöl' } })
+    fireEvent.change(second.getByLabelText('Antal förpackningar'), { target: { value: '2' } })
+    fireEvent.change(second.getByLabelText('Storlek per förpackning'), { target: { value: '5' } })
+    fireEvent.change(second.getByLabelText(/Radens belopp/), { target: { value: '100' } })
+    click('Lägg till övrig rad')
+    const other = group('Övrig rad 1')
+    fireEvent.change(other.getByLabelText('Typ av rad'), { target: { value: 'discount' } })
+    fireEvent.change(other.getByLabelText('Text på raden'), { target: { value: 'Rabatt' } })
+    fireEvent.change(other.getByLabelText(/Radens belopp/), { target: { value: '-10' } })
+    fireEvent.change(other.getByLabelText('Gäller'), { target: { value: '2' } }) // item key 2
+    fireEvent.click(screen.getByRole('button', { name: 'Ta bort rad 1' }))
+    // it still means the flour line, which is now line 1
+    expect(group('Övrig rad 1').getByLabelText('Gäller')).toHaveValue('2')
+    await screen.findByText('Raderna stämmer med totalen.', {}, SLOW)
+    const body = await sent(requests, `POST ${BASE}/check`).at(-1)!.json()
+    expect(body.lines[1]).toMatchObject({ kind: 'discount', attaches_to_line: 1 })
+  })
+
+  it('clears a discount when the item it pointed at is removed', async () => {
     serve()
     renderApp('/v/v1/invoices/new')
     await screen.findByLabelText('Leverantör')
-    click('Lägg till rad')
-    click('Lägg till rad')
-    const kinds = screen.getAllByLabelText('Typ av rad')
-    fireEvent.change(kinds[2], { target: { value: 'discount' } })
-    fireEvent.change(screen.getByLabelText('Rabatten gäller'), { target: { value: '2' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Ta bort rad 1' }))
-    // the discount is now line 2 and its old target (line 2) is line 1
-    expect(screen.getByLabelText('Rabatten gäller')).toHaveValue('1')
+    type('Ingrediens', 'Läsk')
+    click('Lägg till övrig rad')
+    const other = group('Övrig rad 1')
+    fireEvent.change(other.getByLabelText('Typ av rad'), { target: { value: 'pant' } })
+    fireEvent.change(other.getByLabelText('Gäller'), { target: { value: '1' } })
+    expect(other.getByLabelText('Gäller')).toHaveValue('1')
+    click('Ta bort rad 1')
+    expect(group('Övrig rad 1').getByLabelText('Gäller')).toHaveValue('')
   })
 
-  it('can add a new ingredient beside the invoice, and it appears in the picker', async () => {
+  it('can add a new ingredient beside the invoice, and it appears in the name list', async () => {
     let created = false
     serve({
       'GET /api/venues/v1/ingredients': () => json(created ? [...LIST, ingredient('Sirap')] : LIST),
@@ -478,9 +549,7 @@ describe('typing in an invoice', () => {
     fireEvent.change(await screen.findByLabelText('Namn'), { target: { value: 'Sirap' } })
     click('Spara')
     await waitFor(() =>
-      expect(
-        within(screen.getByLabelText('Ingrediens')).getByRole('option', { name: 'Sirap' }),
-      ).toBeInTheDocument(),
+      expect(document.querySelector('#ingredient-names option[value="Sirap"]')).not.toBeNull(),
     )
   })
 })
@@ -576,7 +645,7 @@ describe('where a price came from', () => {
 
 describe('a session that ended on every invoice call', () => {
   async function expectLogin() {
-    expect(await screen.findByLabelText('E-postadress')).toBeInTheDocument()
+    expect(await screen.findByLabelText('E-postadress', {}, SLOW)).toBeInTheDocument()
   }
 
   it('the list', async () => {
@@ -595,7 +664,6 @@ describe('a session that ended on every invoice call', () => {
     serve({ [`POST ${BASE}/check`]: NOT_SIGNED_IN })
     renderApp('/v/v1/invoices/new')
     await fillOneLine()
-    click('Kontrollera')
     await expectLogin()
   })
 

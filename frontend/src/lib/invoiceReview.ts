@@ -2,12 +2,34 @@ import type { Problem } from '../api/errors'
 import type { Ingredient } from '../api/ingredients'
 import type { InvoiceDraft, LineDraft } from '../api/invoices'
 import { tidyAmount } from './amounts'
-import type { HeaderValues } from './invoiceDraft'
 
 // The review screen keeps two lists: "items" (ingredient lines, the few boxes the person really
 // has to fill in) and "other lines" (pant, freight, discount, other: shown compactly and not
 // counted in any ingredient's price). Everything is text exactly as typed; the API does all the
 // maths. This file holds the pure rules, so they can be tested without drawing anything.
+
+// What the person typed in the top of the invoice, as text.
+export type HeaderValues = {
+  supplier: string
+  number: string
+  date: string
+  totalExMoms: string // may stay blank: the API then uses the lines' sum and compares nothing
+  momsTotal: string
+  rounding: string
+  totalToPay: string
+}
+
+export function emptyHeader(today: string): HeaderValues {
+  return {
+    supplier: '',
+    number: '',
+    date: today,
+    totalExMoms: '',
+    momsTotal: '',
+    rounding: '',
+    totalToPay: '',
+  }
+}
 
 export const OTHER_KINDS = ['pant', 'freight', 'discount', 'other'] as const
 export type OtherKind = (typeof OTHER_KINDS)[number]

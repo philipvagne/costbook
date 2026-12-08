@@ -12,6 +12,7 @@ type Props = {
   inputMode?: 'decimal' | 'numeric' | 'text'
   type?: 'text' | 'date'
   max?: string
+  list?: string // the id of a <datalist> with suggestions for this box
 }
 
 // One labelled box with its own error message. Used by the header and the lines of an invoice.
@@ -26,6 +27,7 @@ export default function InvoiceField({
   inputMode = 'text',
   type = 'text',
   max,
+  list,
 }: Props) {
   const { t } = useTranslation()
   const describedBy = [errorCode ? `${id}-error` : '', hint ? `${id}-hint` : '']
@@ -38,6 +40,7 @@ export default function InvoiceField({
         id={id}
         type={type}
         max={max}
+        list={list}
         inputMode={type === 'text' ? inputMode : undefined}
         autoComplete="off"
         aria-invalid={errorCode ? true : undefined}
