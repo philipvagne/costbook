@@ -20,6 +20,12 @@ export default function InvoicePage() {
   const invoice = one.data
   const kr = (amount: string) =>
     t('invoices.kr', { amount: withDecimalSeparator(amount, i18n.language) })
+  // A pant line that belongs to a product is shown under that product, not in the main list.
+  const isAttachedPant = (line: (typeof invoice.lines)[number]) =>
+    line.kind === 'pant' && line.attaches_to_line !== null
+  const shownLines = invoice.lines.filter((line) => !isAttachedPant(line))
+  const attachedTo = (position: number) =>
+    invoice.lines.filter((line) => isAttachedPant(line) && line.attaches_to_line === position)
   const priceCount = invoice.lines.filter((l) => l.price !== null && !l.price.removed).length
 
   return (
@@ -56,7 +62,7 @@ export default function InvoicePage() {
       {invoice.mismatch && <p className={styles.bad}>{t('invoices.savedMismatch')}</p>}
       <h3>{t('invoices.linesHeading')}</h3>
       <ul className={styles.plainList}>
-        {invoice.lines.map((line) => (
+        {shownLines.map((line) => (
           <li key={line.id} className={styles.item}>
             <strong>{t('invoices.lineHeading', { n: line.position })}</strong>
             <span>{t(`invoices.kind.${line.kind}`)}</span>
@@ -77,6 +83,17 @@ export default function InvoicePage() {
             {line.price?.removed && <span>{t('invoices.priceRemoved')}</span>}
             {line.attaches_to_line !== null && (
               <span>{t('invoices.discountOn', { n: line.attaches_to_line })}</span>
+            )}
+            {attachedTo(line.position).length > 0 && (
+              <ul className={styles.plainList}>
+                {attachedTo(line.position).map((pant) => (
+                  <li key={pant.id} className={styles.item}>
+                    <span>{t('invoices.pantUnder')}</span>
+                    <span>{pant.text}</span>
+                    <span>{kr(pant.line_total)}</span>
+                  </li>
+                ))}
+              </ul>
             )}
           </li>
         ))}

@@ -9,6 +9,7 @@ import {
   emptyHeader,
   emptyLine,
   inputId,
+  problemsForForm,
   removeLine,
   toDraft,
   type HeaderValues,
@@ -46,7 +47,9 @@ export default function InvoiceForm({ venueId, check, save, ingredients, units, 
   // The error to show is the one from whichever request was last used.
   const error = save.error ?? check.error
   const problems =
-    error instanceof ApiError && error.code === 'invalid_invoice' ? error.problems : []
+    error instanceof ApiError && error.code === 'invalid_invoice'
+      ? problemsForForm(error.problems, lines)
+      : []
   const otherError = error && problems.length === 0 ? error : null
   const needsTick =
     check.data?.mismatch === true ||
@@ -108,7 +111,7 @@ export default function InvoiceForm({ venueId, check, save, ingredients, units, 
     edited()
   }
 
-  const draft = toDraft(header, lines)
+  const draft = toDraft(header, lines, t('invoices.pantText'))
 
   function onCheck(event: FormEvent) {
     event.preventDefault()

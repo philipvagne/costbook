@@ -369,6 +369,59 @@ describe('typing in an invoice', () => {
     expect(screen.getByLabelText('Rabatten gäller')).toHaveValue('')
   })
 
+  it('sends a pant amount typed on an ingredient line as a pant line attached to it', async () => {
+    const requests = serve({ [`POST ${BASE}/check`]: () => json(CHECKED) })
+    renderApp('/v/v1/invoices/new')
+    await fillOneLine()
+    type('Pant för raden (kr)', '96')
+    click('Kontrollera')
+    await screen.findByText('Raderna stämmer med totalen.')
+    const body = await sent(requests, `POST ${BASE}/check`)[0].json()
+    expect(body.lines).toHaveLength(2) // the typed line, then the attached pant
+    expect(body.lines[0]).toMatchObject({ kind: 'ingredient', line_total: '1056' })
+    expect(body.lines[1]).toMatchObject({
+      kind: 'pant',
+      line_total: '96',
+      attaches_to_line: 1,
+      text: 'Pant Läsk 24x33cl',
+    })
+  })
+
+  it('sends no pant line when the pant box is empty, and only ingredient lines have the box', async () => {
+    const requests = serve({ [`POST ${BASE}/check`]: () => json(CHECKED) })
+    renderApp('/v/v1/invoices/new')
+    await fillOneLine()
+    click('Kontrollera')
+    await screen.findByText('Raderna stämmer med totalen.')
+    expect((await sent(requests, `POST ${BASE}/check`)[0].json()).lines).toHaveLength(1)
+    type('Typ av rad', 'pant')
+    expect(screen.queryByLabelText('Pant för raden (kr)')).not.toBeInTheDocument()
+  })
+
+  it('shows a problem on the attached pant line at the pant box of its own line', async () => {
+    serve({
+      [`POST ${BASE}/check`]: () =>
+        json(
+          {
+            detail: {
+              code: 'invalid_invoice',
+              // line 2 is the pant line the form added after its one typed line
+              problems: [{ line: 2, field: 'line_total', code: 'invalid_price' }],
+            },
+          },
+          422,
+        ),
+    })
+    renderApp('/v/v1/invoices/new')
+    await fillOneLine()
+    type('Pant för raden (kr)', 'abc')
+    click('Kontrollera')
+    const box = await screen.findByLabelText('Pant för raden (kr)')
+    await waitFor(() => expect(box).toHaveFocus())
+    expect(box).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByText('Priset stämmer inte. Skriv till exempel 312,50.')).toBeInTheDocument()
+  })
+
   it('removing a line keeps the numbers right for a discount that points at a later line', async () => {
     serve()
     renderApp('/v/v1/invoices/new')
@@ -416,6 +469,29 @@ describe('one saved invoice', () => {
       '/v/v1/ingredients/cola',
     )
     expect(screen.getByText('1152 kr')).toBeInTheDocument()
+  })
+
+  it('shows a pant line under the product it belongs to, not as a separate line', async () => {
+    const pant = line(2, {
+      id: 'l2',
+      kind: 'pant',
+      text: 'Pant 24x33cl',
+      line_total: '96',
+      packs: null,
+      pack_size: null,
+      pack_unit: null,
+      ingredient: null,
+      price: null,
+      attaches_to_line: 1,
+    })
+    serve({ [`GET ${BASE}/i1`]: () => json(invoiceOut({ lines: [line(1), pant] })) })
+    renderApp('/v/v1/invoices/i1')
+    await screen.findByRole('heading', { name: /Dryckesgrossisten AB/ })
+    const product = screen.getByText('Läsk 24x33cl').closest('li') as HTMLElement
+    expect(within(product).getByText('Pant 24x33cl')).toBeInTheDocument()
+    expect(within(product).getByText('96 kr')).toBeInTheDocument()
+    expect(screen.getAllByText('Pant 24x33cl')).toHaveLength(1) // not listed a second time
+    expect(screen.queryByText('Rad 2')).not.toBeInTheDocument()
   })
 
   it('asks in two steps, says the prices go away too, and goes back to the list', async () => {

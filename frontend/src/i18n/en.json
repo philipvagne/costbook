@@ -254,6 +254,10 @@
     "deleteYes": "Yes, delete",
     "deleting": "Deleting …",
     "limits": "Deposit (pant) and freight are never counted in an ingredient's price. Credit notes and foreign currency are not supported yet.",
-    "notFilledIn": "Not filled in"
+    "notFilledIn": "Not filled in",
+    "pantLabel": "Pant for the line (kr)",
+    "pantHint": "Optional. Deposit that belongs to this product. It is never counted in the ingredient's price.",
+    "pantText": "Pant",
+    "pantUnder": "Pant:"
   }
 }

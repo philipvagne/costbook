@@ -180,6 +180,17 @@ export default function InvoiceLineEditor({
           inputMode="decimal"
         />
       </div>
+      {line.kind === 'ingredient' && (
+        <InvoiceField
+          id={id('pant')}
+          label={t('invoices.pantLabel')}
+          value={line.pant}
+          onChange={(value) => onChange('pant', value)}
+          errorCode={at('pant')}
+          hint={t('invoices.pantHint')}
+          inputMode="decimal"
+        />
+      )}
       <button type="button" onClick={onRemove} aria-label={t('invoices.removeLine', { n: number })}>
         {t('invoices.removeLineButton')}
       </button>

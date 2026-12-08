@@ -28,6 +28,7 @@ export type LineValues = {
   total: string
   momsRate: string
   discountFor: string // the number (1, 2, ...) of the ingredient line a discount belongs to
+  pant: string // an ingredient line only: the pant that belongs to it (kr), or empty
 }
 
 export function emptyHeader(today: string): HeaderValues {
@@ -54,6 +55,7 @@ export function emptyLine(key: number, kind: LineKind = 'ingredient'): LineValue
     total: '',
     momsRate: '',
     discountFor: '',
+    pant: '',
   }
 }
 
@@ -79,8 +81,43 @@ function lineToDraft(line: LineValues): LineDraft {
   return draft
 }
 
+// A pant amount typed on an ingredient line becomes a pant line of its own, attached to that
+// line. These extra lines go AFTER all the typed lines, so the numbers of the typed lines (which
+// the API's answers and problems use) do not move.
+function attachedPants(lines: LineValues[], pantText: string): LineDraft[] {
+  return lines.flatMap((line, index) =>
+    line.kind === 'ingredient' && line.pant.trim() !== ''
+      ? [
+          {
+            kind: 'pant' as const,
+            text: `${pantText} ${line.text.trim()}`.trim().slice(0, 200).trim(),
+            line_total: tidyAmount(line.pant),
+            attaches_to_line: index + 1,
+          },
+        ]
+      : [],
+  )
+}
+
+// The form lines that have an attached pant, in the order attachedPants() sends them.
+function linesWithPant(lines: LineValues[]): number[] {
+  return lines.flatMap((line, i) =>
+    line.kind === 'ingredient' && line.pant.trim() !== '' ? [i + 1] : [],
+  )
+}
+
+// A problem on one of the extra pant lines belongs to the "pant" box of the line it hangs on.
+export function problemsForForm(problems: Problem[], lines: LineValues[]): Problem[] {
+  const owners = linesWithPant(lines)
+  return problems.map((problem) => {
+    if (problem.line === null || problem.line <= lines.length) return problem
+    const owner = owners[problem.line - lines.length - 1]
+    return owner === undefined ? problem : { ...problem, line: owner, field: 'pant' }
+  })
+}
+
 // The request body for "check" and "save". Only tidies text; the API is the judge.
-export function toDraft(header: HeaderValues, lines: LineValues[]): InvoiceDraft {
+export function toDraft(header: HeaderValues, lines: LineValues[], pantText: string): InvoiceDraft {
   return {
     supplier_name: header.supplier.trim(),
     invoice_number: header.number.trim() === '' ? null : header.number.trim(),
@@ -89,7 +126,7 @@ export function toDraft(header: HeaderValues, lines: LineValues[]): InvoiceDraft
     moms_total: optional(header.momsTotal),
     rounding: optional(header.rounding),
     total_to_pay: optional(header.totalToPay),
-    lines: lines.map(lineToDraft),
+    lines: [...lines.map(lineToDraft), ...attachedPants(lines, pantText)],
   }
 }
 

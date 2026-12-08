@@ -254,6 +254,10 @@
     "deleteYes": "Ja, ta bort",
     "deleting": "Tar bort …",
     "limits": "Pant och frakt räknas aldrig in i ingrediensens pris. Kreditnotor och utländsk valuta stöds inte än.",
-    "notFilledIn": "Inte ifyllt"
+    "notFilledIn": "Inte ifyllt",
+    "pantLabel": "Pant för raden (kr)",
+    "pantHint": "Valfritt. Pant som hör till just den här varan. Den räknas aldrig in i ingrediensens pris.",
+    "pantText": "Pant",
+    "pantUnder": "Pant:"
   }
 }
