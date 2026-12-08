@@ -29,6 +29,9 @@ from app.tenancy import VenueOwned
 # nothing in some rows, as long as (1) venue_id is still NOT NULL, so a SET pointer is always
 # checked, (2) a CHECK ties the pointer to its kind or source, and (3) a test proves that a set
 # cross-venue pointer is refused (test_invoice_tables.py, one per entry).
+# Limits: the guard checks that the CHECK mentions the column, not what it says (the behaviour
+# tests in test_invoice_tables.py cover that), and it cannot see whether the cross-venue test
+# exists: that is a review rule.
 # To add an entry: write the CHECK, add the cross-venue test, and ask the developer first.
 ALLOWED_NULLABLE_POINTERS = {
     ("invoice_lines", "ingredient_id"): (

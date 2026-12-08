@@ -150,10 +150,7 @@ def test_a_number_without_its_key_is_refused(db):
     venue = make_venue(db)
     refuses(
         db,
-        lambda: (
-            make_invoice(db, venue, invoice_number="1", invoice_number_key=None)
-            or db.execute(text("UPDATE invoices SET invoice_number_key = NULL"))
-        ),
+        lambda: make_invoice(db, venue, invoice_number="1", invoice_number_key=None),
         because="ck_invoices_number_and_key_together",
     )
 

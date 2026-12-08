@@ -164,6 +164,7 @@ def upgrade() -> None:
 
     # Prices can now come from an invoice line.
     op.add_column("ingredient_prices", sa.Column("invoice_line_id", sa.Uuid(), nullable=True))
+    # Do not pass full names in new migrations.
     # The naming convention puts "ck_<table>_" in front of a CHECK's name. Migration 0004 gave
     # its names in full, so they were prefixed twice in the database; dropping the old one
     # therefore uses the full name again, and the new ones use the short name (one prefix).
