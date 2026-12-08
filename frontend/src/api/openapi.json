@@ -646,6 +646,17 @@
             "title": "Acknowledge Mismatch",
             "type": "boolean"
           },
+          "import_batch_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Import Batch Id"
+          },
           "invoice_date": {
             "title": "Invoice Date",
             "type": "string"

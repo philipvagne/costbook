@@ -47,6 +47,7 @@ from app.models import (
     MAX_LINE_TEXT_LENGTH,
     MAX_SUPPLIER_LENGTH,
     PRICE_SOURCE_INVOICE,
+    ImportBatch,
     Ingredient,
     IngredientPrice,
     Invoice,
@@ -114,6 +115,9 @@ class InvoiceIn(Body):
 
 class InvoiceConfirm(InvoiceIn):
     acknowledge_mismatch: bool = False  # "I know the totals do not add up, save it anyway"
+    # An invoice that came from an upload names its batch, so what the person accepted can be
+    # recorded next to what was proposed (the accuracy record, docs/M3_PLAN.md section 3).
+    import_batch_id: str | None = None  # the `batch_id` an upload answered with
 
 
 # --- What goes out --------------------------------------------------------------------------
@@ -793,9 +797,38 @@ def make_new_ingredients(scope: VenueScope, checked: CheckedInvoice, invoice: In
                     c.new_ingredient = False
 
 
-def save_invoice(scope: VenueScope, checked: CheckedInvoice) -> Invoice:
+def _batch_id_of(body: InvoiceConfirm) -> uuid.UUID | None:
+    if body.import_batch_id is None:
+        return None
+    try:
+        return uuid.UUID(body.import_batch_id)
+    except ValueError:
+        raise error(404, "not_found") from None
+
+
+def claim_batch(
+    scope: VenueScope, batch_id: uuid.UUID, accepted: dict, invoice_id: uuid.UUID
+) -> None:
+    """Mark an upload's batch as confirmed, inside the invoice's own transaction. The row is
+    locked first, so two confirms of the same upload cannot both succeed (409 batch_used)."""
+    batch = scope.scalars(scope.select(ImportBatch, ImportBatch.id == batch_id).with_for_update())[
+        0
+    ]
+    if batch.confirmed_at is not None:
+        raise error(409, "batch_used")
+    batch.accepted = accepted
+    batch.confirmed_at = datetime.now(UTC)
+    batch.invoice_id = invoice_id
+
+
+def save_invoice(
+    scope: VenueScope,
+    checked: CheckedInvoice,
+    batch_id: uuid.UUID | None = None,
+    accepted: dict | None = None,
+) -> Invoice:
     """Everything in ONE transaction: the invoice, its lines, a price for every ingredient
-    line. Nothing is kept unless all of it works."""
+    line, and (for an upload) the batch record. Nothing is kept unless all of it works."""
     base = datetime.now(UTC)
     try:
         with duplicate_invoice_is_409(scope):
@@ -839,6 +872,9 @@ def save_invoice(scope: VenueScope, checked: CheckedInvoice) -> Invoice:
                     made_at = base + timedelta(microseconds=c.number)
                     new_invoice_price(scope, c, line_ids[c.number], checked.invoice_date, made_at)
             scope.flush()
+            if batch_id is not None:
+                claim_batch(scope, batch_id, accepted or {}, invoice.id)
+                scope.flush()
         scope.commit()
     except Exception:
         scope.rollback()  # whatever went wrong, nothing of this invoice stays
@@ -965,10 +1001,18 @@ def confirm_invoice(
     """Save a checked invoice and the prices of its ingredient lines, all or nothing. Every
     problem is reported at once (422 invalid_invoice). If the lines and the header total do not
     add up, `acknowledge_mismatch` must be true: the person has seen the difference."""
+    batch_id = _batch_id_of(body)
+    if batch_id is not None:
+        batch = scope.get(ImportBatch, batch_id)  # another venue's batch: 404
+        if batch is None or batch.proposed is None:
+            raise error(404, "not_found")
+        if batch.confirmed_at is not None:
+            raise error(409, "batch_used")
     checked = check_invoice(scope, body, today)
     if totals_of_checked(checked).mismatch and not body.acknowledge_mismatch:
         raise error(422, "total_mismatch_not_acknowledged")
-    invoice = save_invoice(scope, checked)
+    accepted = body.model_dump(mode="json", exclude={"import_batch_id", "acknowledge_mismatch"})
+    invoice = save_invoice(scope, checked, batch_id, accepted)
     # Remember what these texts meant (a convenience, in its own step after the invoice is safe).
     match_memory.remember(
         scope,

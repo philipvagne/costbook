@@ -163,6 +163,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/venues/{venue_id}/imports/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload Invoice
+         * @description Read an invoice (PDF, JPEG or PNG, sent as the request body) and answer with a draft for
+         *     the review screen. Nothing is saved except a record of the attempt (no file, no image).
+         */
+        post: operations["upload_invoice_api_venues__venue_id__imports_invoices_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/venues/{venue_id}/ingredients": {
         parameters: {
             query?: never;
@@ -455,6 +476,56 @@ export interface components {
             /** Unit */
             unit: string;
         };
+        /** DraftLineOut */
+        DraftLineOut: {
+            /** Attaches To Line */
+            attaches_to_line: number | null;
+            ingredient: components["schemas"]["IngredientRefOut"] | null;
+            /** Kind */
+            kind: string;
+            /** Kind Source */
+            kind_source: string;
+            /** Line Total */
+            line_total: string | null;
+            /**
+             * Match
+             * @enum {string}
+             */
+            match: "memory" | "name" | "stripped_name" | "none";
+            /** Moms Rate */
+            moms_rate: string | null;
+            /** Pack Size */
+            pack_size: string | null;
+            /** Pack Unit */
+            pack_unit: string | null;
+            /** Packs */
+            packs: string | null;
+            /** Suggested Name */
+            suggested_name: string | null;
+            /** Text */
+            text: string;
+            /** Warnings */
+            warnings: string[];
+        };
+        /** DraftOut */
+        DraftOut: {
+            /** Invoice Date */
+            invoice_date: string | null;
+            /** Invoice Number */
+            invoice_number: string | null;
+            /** Lines */
+            lines: components["schemas"]["DraftLineOut"][];
+            /** Moms Total */
+            moms_total: string | null;
+            /** Rounding */
+            rounding: string | null;
+            /** Supplier Name */
+            supplier_name: string | null;
+            /** Total Ex Moms */
+            total_ex_moms: string | null;
+            /** Total To Pay */
+            total_to_pay: string | null;
+        };
         /** EmailLinkAccepted */
         EmailLinkAccepted: {
             /**
@@ -568,6 +639,8 @@ export interface components {
              * @default false
              */
             acknowledge_mismatch: boolean;
+            /** Import Batch Id */
+            import_batch_id?: string | null;
             /** Invoice Date */
             invoice_date: string;
             /** Invoice Number */
@@ -902,6 +975,20 @@ export interface components {
             families: components["schemas"]["FamilyOut"][];
             /** Units */
             units: components["schemas"]["UnitOut"][];
+        };
+        /** UploadOut */
+        UploadOut: {
+            /**
+             * Batch Id
+             * Format: uuid
+             */
+            batch_id: string;
+            /**
+             * Document Type
+             * @enum {string}
+             */
+            document_type: "invoice" | "credit_note" | "other" | "unreadable";
+            draft: components["schemas"]["DraftOut"] | null;
         };
         /** UserOut */
         UserOut: {
@@ -1287,6 +1374,97 @@ export interface operations {
             };
             /** @description Unprocessable Content */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    upload_invoice_api_venues__venue_id__imports_invoices_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                venue_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/pdf": string;
+                "image/jpeg": string;
+                "image/png": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };
