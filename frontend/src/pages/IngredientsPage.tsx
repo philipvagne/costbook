@@ -51,7 +51,11 @@ export default function IngredientsPage() {
           {t('ingredients.newButton')}
         </button>
       )}
-      {data.length === 0 ? <p>{t('ingredients.empty')}</p> : <IngredientList ingredients={data} />}
+      {data.length === 0 ? (
+        <p>{t('ingredients.empty')}</p>
+      ) : (
+        <IngredientList venueId={venueId} ingredients={data} />
+      )}
     </section>
   )
 }

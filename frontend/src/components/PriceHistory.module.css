@@ -1,0 +1,34 @@
+.list {
+  list-style: none;
+  padding: 0;
+  margin: var(--space-2) 0;
+}
+
+/* Wraps on a narrow phone: the date and the typed numbers first, the cost below. */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  align-items: baseline;
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.date {
+  font-variant-numeric: tabular-nums;
+}
+
+.typed {
+  flex: 1 1 10rem;
+}
+
+.cost {
+  font-weight: 600;
+}
+
+.tag {
+  font-size: 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0 var(--space-1);
+}

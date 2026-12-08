@@ -83,3 +83,48 @@ export const UNITS = {
     { unit: 'piece', family: 'count', to_base: '1' },
   ],
 }
+
+// One row of the price history, as the API sends it.
+export function priceRow(
+  id: string,
+  date: string,
+  extra: Partial<{
+    price: string
+    packs: string
+    pack_size: string
+    pack_unit: string
+    rounded: string
+    exact: string
+  }> = {},
+) {
+  const { rounded = '39.39', exact = '39.3939394', ...typed } = extra
+  return {
+    id,
+    price: '312',
+    packs: '24',
+    pack_size: '33',
+    pack_unit: 'cl',
+    cost_per_base_unit: '0.0393939394',
+    shown: { unit: 'l', exact, rounded },
+    effective_on: date,
+    created_at: `${date}T10:00:00Z`,
+    ...typed,
+  }
+}
+
+// An ingredient with its history, as GET /ingredients/{id} sends it.
+export function detail(
+  name: string,
+  prices: ReturnType<typeof priceRow>[],
+  extra: Record<string, unknown> = {},
+) {
+  return {
+    id: `id-${name}`,
+    name,
+    unit_family: 'volume',
+    archived: false,
+    current_price: prices[0] ?? null,
+    prices,
+    ...extra,
+  }
+}

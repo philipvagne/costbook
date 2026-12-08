@@ -119,6 +119,13 @@
     "priceFrom": "from {{date}}",
     "price": "{{price}} kr per {{unit}}",
     "priceCheap": "under {{limit}} kr per {{unit}}",
-    "back": "Back"
+    "back": "Back",
+    "backToList": "Back to ingredients",
+    "currentTag": "Current",
+    "archivedTag": "Archived",
+    "nowLabel": "Price now",
+    "historyTitle": "Price history (excl. VAT)",
+    "noHistory": "No prices yet. Add the first one above.",
+    "typed": "{{packs}} × {{size}} {{unit}} for {{price}} kr"
   }
 }

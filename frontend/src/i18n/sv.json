@@ -119,6 +119,13 @@
     "priceFrom": "från {{date}}",
     "price": "{{price}} kr per {{unit}}",
     "priceCheap": "under {{limit}} kr per {{unit}}",
-    "back": "Tillbaka"
+    "back": "Tillbaka",
+    "backToList": "Tillbaka till ingredienser",
+    "currentTag": "Gäller nu",
+    "archivedTag": "Arkiverad",
+    "nowLabel": "Pris just nu",
+    "historyTitle": "Prishistorik (utan moms)",
+    "noHistory": "Inga priser än. Lägg till det första här ovanför.",
+    "typed": "{{packs}} × {{size}} {{unit}} för {{price}} kr"
   }
 }
