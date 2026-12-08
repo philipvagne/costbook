@@ -228,6 +228,7 @@ describe('leaving with an unsaved draft', () => {
           moms_difference: null,
           lines: [],
           warnings: [],
+          will_create: [],
         }),
     })
     const router = open()

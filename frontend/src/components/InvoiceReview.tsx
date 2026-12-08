@@ -14,6 +14,7 @@ import {
   emptyOther,
   archivedNamed,
   ingredientNamed,
+  isAutoNew,
   isCheckable,
   locate,
   markId,
@@ -54,6 +55,7 @@ type Props = {
   save: ReturnType<typeof useSaveInvoice>
   suggest: ReturnType<typeof useSuggest>
   createIngredient: ReturnType<typeof useCreateIngredient>
+  autoAdd?: boolean // the venue's setting: new ingredients are made when the invoice is saved
   ingredients: Ingredient[]
   units: Units
   today: string
@@ -73,6 +75,7 @@ export default function InvoiceReview({
   save,
   suggest,
   createIngredient,
+  autoAdd = false,
   ingredients,
   units,
   today,
@@ -96,7 +99,7 @@ export default function InvoiceReview({
   const [visited, setVisited] = useState<Set<string>>(() =>
     initial
       ? new Set(
-          blockers(initial.header, initial, ingredients)
+          blockers(initial.header, initial, ingredients, autoAdd)
             .filter((stop) => stop.code !== 'noLines')
             .map((stop) => markId(stop.ref)),
         )
@@ -113,10 +116,10 @@ export default function InvoiceReview({
 
   const rows = { items, others }
   const activeIngredients = ingredients.filter((i) => !i.archived)
-  const draft = toDraft(header, rows, ingredients, t('invoices.pantText'))
+  const draft = toDraft(header, rows, ingredients, t('invoices.pantText'), autoAdd)
   const draftText = JSON.stringify(draft)
-  const checkable = isCheckable(header, rows, ingredients)
-  const stops = blockers(header, rows, ingredients)
+  const checkable = isCheckable(header, rows, ingredients, autoAdd)
+  const stops = blockers(header, rows, ingredients, autoAdd)
 
   // Ask the API to check the draft once it is complete and the person has paused typing.
   useEffect(() => {
@@ -151,7 +154,11 @@ export default function InvoiceReview({
         apiProblems.set(markId(ref), { ref, code: problem.code })
     }
   }
-  const otherError = failure && apiProblems.size === 0 ? failure : null
+  // "Too many new ingredients" belongs to the whole invoice, not to a box.
+  const tooMany =
+    failure instanceof ApiError &&
+    failure.problems.some((problem) => problem.code === 'too_many_new_ingredients')
+  const otherError = failure && apiProblems.size === 0 && !tooMany ? failure : null
   const needsTick =
     answer?.mismatch === true ||
     (save.error instanceof ApiError && save.error.code === 'total_mismatch_not_acknowledged')
@@ -390,26 +397,30 @@ export default function InvoiceReview({
     const text = item.ingredientText.trim()
     if (text === '' || !visited.has(`i:${item.key}:ingredient`)) return null
     if (ingredientNamed(text, ingredients)) return null
+    const willBeMade = isAutoNew(item, ingredients, autoAdd)
     const archived = archivedNamed(text, ingredients)
     if (archived) {
       return <p role="status">{t('invoices.review.quick.archived', { name: archived.name })}</p>
     }
     return (
-      <NewIngredientInline
-        key={text}
-        suggestedName={text}
-        unit={item.unit}
-        units={units}
-        create={createIngredient}
-        onCreated={(made) => {
-          // The line takes the name as the ingredient has it (the person may have edited it).
-          // Other lines typed with the same name link up by themselves: they match it now.
-          setItems((now) =>
-            now.map((i) => (i.key === item.key ? { ...i, ingredientText: made.name } : i)),
-          )
-          edited()
-        }}
-      />
+      <>
+        {willBeMade && <p role="status">{t('invoices.review.autoNote', { name: text })}</p>}
+        <NewIngredientInline
+          key={text}
+          suggestedName={text}
+          unit={item.unit}
+          units={units}
+          create={createIngredient}
+          onCreated={(made) => {
+            // The line takes the name as the ingredient has it (the person may have edited it).
+            // Other lines typed with the same name link up by themselves: they match it now.
+            setItems((now) =>
+              now.map((i) => (i.key === item.key ? { ...i, ingredientText: made.name } : i)),
+            )
+            edited()
+          }}
+        />
+      </>
     )
   }
   const used = activeItems(items)
@@ -502,7 +513,28 @@ export default function InvoiceReview({
           {t('invoices.problemsSummary')}
         </p>
       )}
+      {tooMany && (
+        <p role="alert" className={styles.bad}>
+          {t('invoices.review.tooMany')}
+        </p>
+      )}
       {otherError && <ErrorMessage error={otherError} />}
+      {answer && answer.will_create.length > 0 && (
+        <section aria-labelledby="will-create-title">
+          <h3 id="will-create-title">{t('invoices.review.willCreateTitle')}</h3>
+          <ul className={styles.plainList}>
+            {answer.will_create.map((made) => (
+              <li key={made.name}>
+                {t('invoices.review.willCreateLine', {
+                  name: made.name,
+                  kind: t(`ingredients.kind.${made.unit_family}`),
+                  lines: made.lines.join(', '),
+                })}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {answer ? (
         <CheckResult result={answer} />
       ) : (

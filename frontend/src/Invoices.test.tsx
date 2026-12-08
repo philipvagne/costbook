@@ -114,12 +114,14 @@ const CHECKED = {
     },
   ],
   warnings: [],
+  will_create: [],
 }
 
 function serve(extra: Record<string, (r: Request) => Response | Promise<Response>> = {}) {
   return fakeApi({
     'GET /api/auth/me': () => (ended ? apiError(401, 'not_signed_in') : json(ME_WITH_VENUE)),
     'GET /api/units': () => json(UNITS),
+    'GET /api/venues/v1/settings': () => json({ auto_add_ingredients: false, can_change: true }),
     'GET /api/venues/v1/ingredients': () => json(LIST),
     [`GET ${BASE}`]: () =>
       json([summary(), summary({ id: 'i2', mismatch: true, invoice_number: null })]),

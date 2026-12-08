@@ -83,7 +83,10 @@
     "total_mismatch_not_acknowledged": "The totals do not add up. Tick the box if you want to save anyway.",
     "invalid_invoice": "Something on the invoice is not right.",
     "pick_ingredient": "Choose an ingredient",
-    "fill_in": "Fill in this box."
+    "fill_in": "Fill in this box.",
+    "auto_add_off": "Adding ingredients automatically is turned off. Choose an ingredient or turn it on under Settings.",
+    "too_many_new_ingredients": "The invoice would create more than 30 new ingredients. Choose an existing ingredient on some lines and try again.",
+    "not_allowed": "You are not allowed to do that."
   },
   "welcome": {
     "title": "Welcome! What is your place called?",
@@ -97,7 +100,8 @@
     "loading": "Loading your place …",
     "hello": "Soon you will be able to add ingredients and see what each portion costs.",
     "ingredientsLink": "Ingredients",
-    "invoicesLink": "Invoices"
+    "invoicesLink": "Invoices",
+    "settingsLink": "Settings"
   },
   "units": {
     "ml": "ml",
@@ -168,7 +172,8 @@
     "restoredDone": "The ingredient is restored.",
     "renameSave": "Save name",
     "showArchived": "Show archived",
-    "fromInvoice": "From an invoice"
+    "fromInvoice": "From an invoice",
+    "madeFrom": "Created from an invoice"
   },
   "invoices": {
     "loading": "Loading invoices …",
@@ -308,8 +313,13 @@
         "hint": "The unit you chose on the line ({{unit}}) decides what it becomes: {{kind}}. No price is created.",
         "create": "Create \"{{name}}\" as a new ingredient",
         "archived": "An archived ingredient is called \"{{name}}\". Restore it under Ingredients if you want to use it."
-      }
-    }
+      },
+      "autoNote": "Will be created when you save: \"{{name}}\"",
+      "willCreateTitle": "This will be created when you save",
+      "willCreateLine": "{{name}} ({{kind}}), line {{lines}}",
+      "tooMany": "The invoice would create more than 30 new ingredients. Choose an existing ingredient on some lines."
+    },
+    "newTag": "new"
   },
   "matches": {
     "title": "What the app has learned",
@@ -320,5 +330,15 @@
     "forgetLabel": "Forget \"{{text}}\"",
     "forgotten": "Forgot \"{{text}}\".",
     "archived": "archived"
+  },
+  "settings": {
+    "loading": "Loading settings …",
+    "title": "Settings",
+    "back": "Back",
+    "autoAdd": "Add new ingredients automatically from invoices",
+    "autoAddHelp": "When this is on, an ingredient is created by itself when you save an invoice with a product that is not among your ingredients. The line's price becomes the ingredient's first price. A typo can make an ingredient you do not want, but you can archive it. It is off by default.",
+    "readOnly": "Only an owner can change this setting.",
+    "savedOn": "Saved. New ingredients are added automatically.",
+    "savedOff": "Saved. New ingredients are not added automatically."
   }
 }

@@ -33,6 +33,7 @@ function serve(extra: Record<string, Answer> = {}) {
   return fakeApi({
     'GET /api/auth/me': () => (ended ? apiError(401, 'not_signed_in') : json(ME_WITH_VENUE)),
     'GET /api/units': () => json(UNITS),
+    'GET /api/venues/v1/settings': () => json({ auto_add_ingredients: false, can_change: true }),
     'GET /api/venues/v1/ingredients': () => json([COLA, FLOUR]),
     ...extra,
   })

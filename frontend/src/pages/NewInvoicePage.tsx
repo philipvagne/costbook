@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router-dom'
 import { useCreateIngredient, useIngredients, useUnits } from '../api/ingredients'
 import { useCheckInvoice, useSaveInvoice } from '../api/invoices'
+import { useSettings } from '../api/settings'
 import { useSuggest } from '../api/matches'
 import InvoiceReview from '../components/InvoiceReview'
 import LoadError from '../components/LoadError'
@@ -16,13 +17,14 @@ export default function NewInvoicePage() {
   const { venueId = '' } = useParams()
   const ingredients = useIngredients(venueId, true) // archived too, to warn about a name taken
   const units = useUnits()
+  const settings = useSettings(venueId)
   const check = useCheckInvoice(venueId)
   const save = useSaveInvoice(venueId)
   const suggest = useSuggest(venueId)
   const createIngredient = useCreateIngredient(venueId)
   const [today] = useState(() => stockholmToday())
 
-  const error = ingredients.error ?? units.error
+  const error = ingredients.error ?? units.error ?? settings.error
   if (error) {
     return (
       <LoadError
@@ -30,11 +32,13 @@ export default function NewInvoicePage() {
         retry={() => {
           void ingredients.refetch()
           void units.refetch()
+          void settings.refetch()
         }}
       />
     )
   }
-  if (!ingredients.data || !units.data) return <p role="status">{t('invoices.loading')}</p>
+  if (!ingredients.data || !units.data || !settings.data)
+    return <p role="status">{t('invoices.loading')}</p>
 
   return (
     <section>
@@ -50,6 +54,7 @@ export default function NewInvoicePage() {
         save={save}
         suggest={suggest}
         createIngredient={createIngredient}
+        autoAdd={settings.data.auto_add_ingredients}
         ingredients={ingredients.data}
         units={units.data}
         today={today}

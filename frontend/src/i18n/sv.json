@@ -83,7 +83,10 @@
     "total_mismatch_not_acknowledged": "Summorna stämmer inte. Kryssa i rutan om du vill spara ändå.",
     "invalid_invoice": "Något på fakturan stämmer inte.",
     "pick_ingredient": "Välj en ingrediens",
-    "fill_in": "Fyll i den här rutan."
+    "fill_in": "Fyll i den här rutan.",
+    "auto_add_off": "Automatisk tillägg av ingredienser är avstängt. Välj en ingrediens eller slå på det under Inställningar.",
+    "too_many_new_ingredients": "Fakturan skulle skapa fler än 30 nya ingredienser. Välj en befintlig ingrediens på några rader och försök igen.",
+    "not_allowed": "Du har inte behörighet att göra det här."
   },
   "welcome": {
     "title": "Välkommen! Vad heter ditt ställe?",
@@ -97,7 +100,8 @@
     "loading": "Hämtar ditt ställe …",
     "hello": "Här kommer du snart kunna lägga in ingredienser och räkna ut vad varje portion kostar.",
     "ingredientsLink": "Ingredienser",
-    "invoicesLink": "Fakturor"
+    "invoicesLink": "Fakturor",
+    "settingsLink": "Inställningar"
   },
   "units": {
     "ml": "ml",
@@ -168,7 +172,8 @@
     "restoredDone": "Ingrediensen är återställd.",
     "renameSave": "Spara namn",
     "showArchived": "Visa arkiverade",
-    "fromInvoice": "Från faktura"
+    "fromInvoice": "Från faktura",
+    "madeFrom": "Skapades från en faktura"
   },
   "invoices": {
     "loading": "Hämtar fakturor …",
@@ -308,8 +313,13 @@
         "hint": "Enheten du valde på raden ({{unit}}) avgör vad det blir: {{kind}}. Inget pris skapas.",
         "create": "Skapa \"{{name}}\" som ny ingrediens",
         "archived": "Det finns en arkiverad ingrediens som heter \"{{name}}\". Hämta tillbaka den under Ingredienser om du vill använda den."
-      }
-    }
+      },
+      "autoNote": "Skapas när du sparar: \"{{name}}\"",
+      "willCreateTitle": "Det här skapas när du sparar",
+      "willCreateLine": "{{name}} ({{kind}}), rad {{lines}}",
+      "tooMany": "Fakturan skulle skapa fler än 30 nya ingredienser. Välj en befintlig ingrediens på några rader."
+    },
+    "newTag": "ny"
   },
   "matches": {
     "title": "Det appen har lärt sig",
@@ -320,5 +330,15 @@
     "forgetLabel": "Glöm \"{{text}}\"",
     "forgotten": "Glömde \"{{text}}\".",
     "archived": "arkiverad"
+  },
+  "settings": {
+    "loading": "Hämtar inställningar …",
+    "title": "Inställningar",
+    "back": "Tillbaka",
+    "autoAdd": "Lägg till nya ingredienser automatiskt från fakturor",
+    "autoAddHelp": "När det är på skapas en ingrediens av sig själv när du sparar en faktura med en vara som inte finns bland dina ingredienser. Priset på raden blir ingrediensens första pris. En felstavning kan ge en ingrediens du inte vill ha, men du kan arkivera den. Det är av som standard.",
+    "readOnly": "Bara en ägare kan ändra den här inställningen.",
+    "savedOn": "Sparat. Nya ingredienser läggs till automatiskt.",
+    "savedOff": "Sparat. Nya ingredienser läggs inte till automatiskt."
   }
 }

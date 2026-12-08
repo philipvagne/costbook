@@ -52,6 +52,13 @@ export default function IngredientDetailPage() {
         <Link to={back}>{t('ingredients.backToList')}</Link>
       </p>
       <IngredientHeader key={data.id} ingredient={data} change={change} />
+      {data.made_from_invoice_id && (
+        <p>
+          <Link to={`/v/${venueId}/invoices/${data.made_from_invoice_id}`}>
+            {t('ingredients.madeFrom')}
+          </Link>
+        </p>
+      )}
       <p>
         <strong>{t('ingredients.nowLabel')}: </strong>
         {data.current_price

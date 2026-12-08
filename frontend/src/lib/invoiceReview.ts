@@ -141,6 +141,7 @@ export const refKey = markId // the same text also names "has the person left th
 // The API's field names, as the screen's field names.
 const ITEM_FIELD: Record<string, string> = {
   ingredient_id: 'ingredient',
+  new_ingredient_name: 'ingredient',
   text: 'text',
   packs: 'packs',
   pack_size: 'size',
@@ -165,6 +166,19 @@ const HEADER_FIELD: Record<string, string> = {
   lines: 'supplier', // "no lines": the cursor goes to the top
 }
 
+// With the venue's setting "add new ingredients automatically" on, an ingredient line whose
+// typed name matches nothing (and is not the name of an archived ingredient) is saved as a NEW
+// ingredient: it is sent with its name instead of an ingredient id.
+export function isAutoNew(item: ItemValues, ingredients: Ingredient[], autoAdd: boolean): boolean {
+  const text = item.ingredientText.trim()
+  return (
+    autoAdd &&
+    text !== '' &&
+    !ingredientNamed(text, ingredients) &&
+    !archivedNamed(text, ingredients)
+  )
+}
+
 // --- What is sent ----------------------------------------------------------------------------
 
 type Rows = { items: ItemValues[]; others: OtherValues[] }
@@ -176,6 +190,7 @@ export function toDraft(
   rows: Rows,
   ingredients: Ingredient[],
   pantText: string,
+  autoAdd = false,
 ): InvoiceDraft {
   const items = activeItems(rows.items)
   const others = activeOthers(rows.others)
@@ -195,6 +210,7 @@ export function toDraft(
       pack_unit: item.unit,
     }
     if (item.momsRate.trim() !== '') line.moms_rate = tidyAmount(item.momsRate)
+    if (isAutoNew(item, ingredients, autoAdd)) line.new_ingredient_name = item.ingredientText.trim()
     return line
   })
   const otherLines: LineDraft[] = others.map((other) => {
@@ -267,7 +283,12 @@ export type Blocker = {
   n: number // the row number to name in the sentence (0 for the header)
 }
 
-export function blockers(header: HeaderValues, rows: Rows, ingredients: Ingredient[]): Blocker[] {
+export function blockers(
+  header: HeaderValues,
+  rows: Rows,
+  ingredients: Ingredient[],
+  autoAdd = false,
+): Blocker[] {
   const found: Blocker[] = []
   if (header.supplier.trim() === '') {
     found.push({ code: 'supplier', ref: { group: 'header', key: 0, field: 'supplier' }, n: 0 })
@@ -280,7 +301,10 @@ export function blockers(header: HeaderValues, rows: Rows, ingredients: Ingredie
   items.forEach((item, index) => {
     const at = (field: string): FieldRef => ({ group: 'item', key: item.key, field })
     const n = index + 1
-    if (!ingredientNamed(item.ingredientText, ingredients)) {
+    if (
+      !ingredientNamed(item.ingredientText, ingredients) &&
+      !isAutoNew(item, ingredients, autoAdd)
+    ) {
       found.push({ code: 'ingredient', ref: at('ingredient'), n })
     }
     if (item.packs.trim() === '') found.push({ code: 'packs', ref: at('packs'), n })
@@ -298,10 +322,17 @@ export function blockers(header: HeaderValues, rows: Rows, ingredients: Ingredie
 
 // Is the draft complete enough to be worth asking the API about (the automatic check)? A row that
 // is still being filled in must not make the API answer with problems nobody asked for.
-export function isCheckable(header: HeaderValues, rows: Rows, ingredients: Ingredient[]): boolean {
+export function isCheckable(
+  header: HeaderValues,
+  rows: Rows,
+  ingredients: Ingredient[],
+  autoAdd = false,
+): boolean {
   const items = activeItems(rows.items)
   const others = activeOthers(rows.others)
-  return items.length + others.length > 0 && blockers(header, rows, ingredients).length === 0
+  return (
+    items.length + others.length > 0 && blockers(header, rows, ingredients, autoAdd).length === 0
+  )
 }
 
 // A removed item shifts nothing (items are found by key), but a pant or discount that belonged to

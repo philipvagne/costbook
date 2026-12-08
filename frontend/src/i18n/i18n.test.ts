@@ -53,6 +53,9 @@ const INVOICE_ERROR_CODES = [
   'price_not_positive',
   'duplicate_invoice',
   'total_mismatch_not_acknowledged',
+  'auto_add_off',
+  'too_many_new_ingredients',
+  'not_allowed',
   'pick_ingredient', // not from the API: said by the review screen itself
   'fill_in',
 ]

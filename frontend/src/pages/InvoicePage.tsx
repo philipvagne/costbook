@@ -73,6 +73,7 @@ export default function InvoicePage() {
                 {line.ingredient.name}
               </Link>
             )}
+            {line.ingredient?.created_here && <strong>{t('invoices.newTag')}</strong>}
             {line.price && !line.price.removed && (
               <span>
                 {t('invoices.madePrice', {
