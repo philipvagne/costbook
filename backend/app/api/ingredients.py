@@ -8,7 +8,7 @@ import re
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Literal, NamedTuple
 
@@ -68,6 +68,14 @@ class PriceIn(Body):
     effective_on: str  # the date of the price: YYYY-MM-DD
 
 
+class IngredientPatch(Body):
+    """Give a new name, archive or restore, or both. At least one is needed. (The unit family
+    cannot be changed, so it is not here.)"""
+
+    name: str | None = None
+    archived: bool | None = None
+
+
 class IngredientCreate(Body):
     name: str
     unit_family: Literal["volume", "weight", "count"]  # fixed for life
@@ -101,6 +109,15 @@ class IngredientOut(BaseModel):
     unit_family: str
     archived: bool
     current_price: PriceOut | None  # None: no price yet
+
+
+class IngredientDetailOut(IngredientOut):
+    prices: list[PriceOut]  # the live prices, newest first
+
+
+class PriceAddedOut(BaseModel):
+    price: PriceOut  # the row that was just saved
+    current_price: PriceOut  # what the ingredient costs now (an older date may not change it)
 
 
 def number(value: Decimal) -> str:
@@ -299,3 +316,101 @@ def create_ingredient(
             first_price = new_price_row(scope, ingredient, checked)
         scope.commit()
     return ingredient_out(ingredient, first_price)
+
+
+def find_ingredient(scope: VenueScope, ingredient_id: uuid.UUID) -> Ingredient:
+    """One of THIS venue's ingredients. Another venue's id gets the same 404 as an unknown one."""
+    found = scope.get(Ingredient, ingredient_id)
+    if found is None:
+        raise error(404, "not_found")
+    return found
+
+
+@router.get(
+    "/{ingredient_id}",
+    response_model=IngredientDetailOut,
+    responses={401: ERRORS[401], 404: ERRORS[404]},
+)
+def get_ingredient(
+    ingredient_id: uuid.UUID, scope: VenueScope = Depends(venue_scope)
+) -> IngredientDetailOut:
+    """One ingredient with its whole price history. The current price is the first row."""
+    ingredient = find_ingredient(scope, ingredient_id)
+    history = scope.scalars(
+        scope.select(
+            IngredientPrice,
+            IngredientPrice.ingredient_id == ingredient.id,
+            IngredientPrice.deleted_at.is_(None),
+        ).order_by(
+            desc(IngredientPrice.effective_on),
+            desc(IngredientPrice.created_at),
+            desc(IngredientPrice.id),
+        )
+    )
+    return IngredientDetailOut(
+        **ingredient_out(ingredient, history[0] if history else None).model_dump(),
+        prices=[price_out(row, ingredient.unit_family) for row in history],
+    )
+
+
+@router.patch("/{ingredient_id}", response_model=IngredientOut, responses=ERRORS)
+def change_ingredient(
+    ingredient_id: uuid.UUID, body: IngredientPatch, scope: VenueScope = Depends(venue_scope)
+) -> IngredientOut:
+    """Rename, archive or restore. An archived ingredient can still be renamed. Archiving an
+    archived one is fine (nothing changes). Restoring into a name a live ingredient has now is
+    a 409."""
+    if body.name is None and body.archived is None:
+        raise error(422, "invalid_request")  # nothing to change
+    ingredient = find_ingredient(scope, ingredient_id)
+    if body.name is not None:
+        ingredient.name = check_name(body.name)
+    if body.archived is True and ingredient.archived_at is None:
+        ingredient.archived_at = datetime.now(UTC)
+    elif body.archived is False:
+        ingredient.archived_at = None
+    with name_conflicts_are_409(scope):
+        scope.flush()
+        scope.commit()
+    return ingredient_out(ingredient, current_prices(scope, [ingredient.id]).get(ingredient.id))
+
+
+@router.post(
+    "/{ingredient_id}/prices", status_code=201, response_model=PriceAddedOut, responses=ERRORS
+)
+def add_price(
+    ingredient_id: uuid.UUID,
+    body: PriceIn,
+    scope: VenueScope = Depends(venue_scope),
+    today: date = Depends(get_today),
+) -> PriceAddedOut:
+    """Add a price. The API works out the cost per ml, g or piece (the browser never does)."""
+    ingredient = find_ingredient(scope, ingredient_id)
+    if ingredient.archived_at is not None:
+        raise error(409, "ingredient_archived")  # restore it first
+    checked = check_price(body, ingredient.unit_family, today)
+    row = new_price_row(scope, ingredient, checked)
+    scope.commit()
+    current = current_prices(scope, [ingredient.id])[ingredient.id]
+    return PriceAddedOut(
+        price=price_out(row, ingredient.unit_family),
+        current_price=price_out(current, ingredient.unit_family),
+    )
+
+
+@router.delete(
+    "/{ingredient_id}/prices/{price_id}",
+    status_code=204,
+    responses={401: ERRORS[401], 404: ERRORS[404]},
+)
+def delete_price(
+    ingredient_id: uuid.UUID, price_id: uuid.UUID, scope: VenueScope = Depends(venue_scope)
+) -> None:
+    """Remove a mistaken price. The row stays in the database (deleted_at) but is hidden and
+    ignored for the current price. A price that belongs to another ingredient is a 404."""
+    ingredient = find_ingredient(scope, ingredient_id)
+    row = scope.get(IngredientPrice, price_id)
+    if row is None or row.ingredient_id != ingredient.id or row.deleted_at is not None:
+        raise error(404, "not_found")
+    row.deleted_at = datetime.now(UTC)
+    scope.commit()
