@@ -10,6 +10,7 @@ from tests.helpers import csrf
 from tests.ingredient_helpers import anna, bo, code  # noqa: F401
 from tests.invoice_helpers import (
     check,
+    confirm,
     discount_line,
     freight_line,
     ingredient_line,
@@ -116,6 +117,37 @@ def test_a_moms_difference_is_a_warning_not_a_mismatch(anna, cola):
 def test_the_same_ingredient_twice_is_a_warning_on_the_later_line(anna, cola):
     body = invoice([ingredient_line(cola), ingredient_line(cola, text="Läsk, andra raden")])
     assert check(anna, body).json()["warnings"] == [{"code": "same_ingredient_twice", "line": 2}]
+
+
+def warning_codes(response) -> list[str]:
+    return [w["code"] for w in response.json()["warnings"]]
+
+
+def test_a_saved_invoice_with_the_same_supplier_and_number_is_a_warning(anna, cola):
+    body = invoice([ingredient_line(cola)])
+    assert "duplicate_invoice" not in warning_codes(check(anna, body))
+    assert confirm(anna, body).status_code == 201
+    again = check(
+        anna, {**body, "supplier_name": "  DRYCKESGROSSISTEN  ab", "invoice_number": " 2026-0042"}
+    )
+    assert again.status_code == 200  # a warning only; confirm's 409 is the real rule
+    assert {"code": "duplicate_invoice", "line": None} in again.json()["warnings"]
+
+
+def test_no_duplicate_warning_for_another_number_a_missing_number_or_a_deleted_invoice(
+    anna, bo, cola
+):
+    body = invoice([ingredient_line(cola)])
+    saved = confirm(anna, body).json()
+    assert "duplicate_invoice" not in warning_codes(check(anna, {**body, "invoice_number": "9"}))
+    assert "duplicate_invoice" not in warning_codes(check(anna, {**body, "invoice_number": None}))
+    anna.client.delete(invoices_url(anna, f"/{saved['id']}"), headers=csrf(anna.me))
+    assert "duplicate_invoice" not in warning_codes(check(anna, body))
+
+
+def test_another_venues_invoice_does_not_make_a_duplicate_warning(anna, bo, cola):
+    assert confirm(bo, invoice([pant_line()])).status_code == 201
+    assert "duplicate_invoice" not in warning_codes(check(anna, invoice([ingredient_line(cola)])))
 
 
 def test_a_price_far_from_the_current_one_is_a_warning(anna, cola):

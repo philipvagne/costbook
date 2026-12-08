@@ -50,7 +50,7 @@ from app.models import (
     Invoice,
     InvoiceLine,
 )
-from app.names import clean_name
+from app.names import clean_name, name_key
 from app.tenancy import VenueScope
 from app.units import (
     UNITS,
@@ -124,7 +124,7 @@ class InvoiceErrorResponse(BaseModel):
 
 
 class WarningOut(BaseModel):
-    code: str  # same_ingredient_twice, price_jump, moms_differs
+    code: str  # same_ingredient_twice, price_jump, moms_differs, duplicate_invoice
     line: int | None
 
 
@@ -524,6 +524,22 @@ def totals_of_checked(invoice: CheckedInvoice) -> Totals:
     )
 
 
+def already_saved(scope: VenueScope, invoice: CheckedInvoice) -> bool:
+    """Does this venue already have a live invoice with the same supplier and number? Only a
+    warning here; the real rule is the unique index that makes confirm answer 409."""
+    if invoice.invoice_number is None:
+        return False
+    found = scope.scalars(
+        scope.select(
+            Invoice,
+            Invoice.deleted_at.is_(None),
+            Invoice.supplier_key == name_key(invoice.supplier_name),
+            Invoice.invoice_number_key == name_key(invoice.invoice_number),
+        ).limit(1)
+    )
+    return len(found) > 0
+
+
 @router.post("/check", response_model=CheckOut, responses=ERRORS)
 def check_a_draft(
     body: InvoiceIn,
@@ -570,6 +586,8 @@ def check_a_draft(
             warnings.append(WarningOut(code="price_jump", line=c.number))
     if totals.moms_difference:
         warnings.append(WarningOut(code="moms_differs", line=None))
+    if already_saved(scope, invoice):
+        warnings.append(WarningOut(code="duplicate_invoice", line=None))
     return CheckOut(**totals_out(totals), lines=lines, warnings=warnings)
 
 

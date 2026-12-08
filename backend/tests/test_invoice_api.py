@@ -377,6 +377,14 @@ def test_the_invoice_page_shows_lines_ingredient_and_price(anna, cola):
     assert page["lines_sum"] == "1046" and page["difference"] == "0"
 
 
+def test_the_ingredient_page_says_where_each_price_came_from(anna, cola):
+    anna.add_price(cola)
+    made(anna, invoice([ingredient_line(cola)], invoice_date="2026-06-10"))
+    detail = anna.get(f"/{cola}").json()
+    assert sorted(p["source"] for p in detail["prices"]) == ["invoice", "manual"]
+    assert detail["current_price"]["source"] == "invoice"
+
+
 def test_a_price_removed_on_the_ingredient_page_shows_as_removed_on_the_invoice(anna, cola):
     saved = made(anna, invoice([ingredient_line(cola)]))
     price_id = saved["lines"][0]["price"]["id"]

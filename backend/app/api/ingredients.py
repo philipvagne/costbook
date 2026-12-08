@@ -100,6 +100,7 @@ class PriceOut(BaseModel):
     cost_per_base_unit: str  # per ml, g or piece, 10 decimals at most
     shown: DisplayPriceOut
     effective_on: date
+    source: str  # manual, or invoice (the price came from a saved invoice)
     created_at: datetime
 
 
@@ -136,6 +137,7 @@ def price_out(row: IngredientPrice, family: str) -> PriceOut:
         cost_per_base_unit=number(row.cost_per_base_unit),
         shown=DisplayPriceOut(unit=shown.unit, exact=shown.exact, rounded=shown.rounded),
         effective_on=row.effective_on,
+        source=row.source,
         created_at=row.created_at,
     )
 

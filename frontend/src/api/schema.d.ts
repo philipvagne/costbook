@@ -722,6 +722,8 @@ export interface components {
             /** Price */
             price: string;
             shown: components["schemas"]["DisplayPriceOut"];
+            /** Source */
+            source: string;
         };
         /** ProblemOut */
         ProblemOut: {

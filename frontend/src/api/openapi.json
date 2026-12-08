@@ -1153,6 +1153,10 @@
           },
           "shown": {
             "$ref": "#/components/schemas/DisplayPriceOut"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
           }
         },
         "required": [
@@ -1164,6 +1168,7 @@
           "cost_per_base_unit",
           "shown",
           "effective_on",
+          "source",
           "created_at"
         ],
         "title": "PriceOut",
