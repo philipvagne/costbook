@@ -298,3 +298,80 @@ Art.nr  Benämning                   Antal Enh  À-pris  Moms  Summa
 - **Unknown text is `other` in the API** (source `default`, as the owner's rule says), but **the form ignores a `default` answer**: a new line starts as an ingredient, and on an invoice an unknown text is usually a product. If a line got a suggestion from an earlier text and the edited text matches nothing, the suggestion is taken back. A kind the person chose is never overwritten.
 - **Everything confirmed is remembered**, every line of every kind, in a **separate transaction after the invoice is saved**. A failure there is swallowed (never logged: no invoice text in logs), so memory can never cost anyone an invoice. Trade-off: a crash between the two steps leaves an invoice without memory, and two confirms of the same new text at the same moment lose one memory (a unique violation, rolled back); the person just teaches it again.
 - The memory screen shows the **lower-case key**, so no extra column was added to the data model. A remembered archived ingredient gives the kind but no ingredient.
+- **Article numbers (M3.6).** The extractor also reads the supplier's article number (the "Art.nr" column) when there is one. Decide from the evaluation whether the match memory should key on **supplier plus article number** instead of the text only (the same product is often printed with slightly different text; an article number does not change). **No schema change before that decision.**
+
+## M3.4 plan: the shared review screen (proposal, waiting for approval)
+
+**Rules this screen follows ("automation first").** The app fills in everything it can and the person only corrects, so the fewest possible boxes need touching: the top total starts as the sum of the lines; a line's text defaults to the ingredient's name; pant, freight and discount lines are filled in by the app and shown compactly as "other lines, not counted"; the kind of an other line is chosen from its text; the checking happens by itself while the person types (no Check button). It must feel simpler than the M3.2 form: an ingredient line has **4 boxes** (ingredient, packs, size with unit, amount) instead of 9.
+
+### (a) A manual invoice
+
+```
+Ny faktura
+ Leverantör [Dryckesgrossisten AB      ]  Datum [2026-12-09]  Fakturanummer (valfritt) [2026-0042]
+ Totalt enligt fakturan (valfritt) [            ]
+   Tomt = radernas summa, 1 398,00 kr. Skriv fakturans total om du vill att appen jämför.
+ > Fler uppgifter från fakturan (moms, avrundning, att betala)
+
+ VAROR
+ Ingrediens (börja skriva)   Antal   Storlek        Belopp (kr, utan moms)
+ [Läsk                    ]  [ 96 ]  [ 33 ] [cl v]  [ 1056,00 ]   33,33 kr per l (nu 31,20)  [Fler v] [Ta bort]
+ [Vodka                   ]  [  6 ]  [ 70 ] [cl v]  [  690,00 ]   164,29 kr per l (nu 164,29)           [Ta bort]
+ [                        ]  [    ]  [    ] [cl v]  [         ]
+ [+ Lägg till vara]            "Fler" opens: text on the invoice, moms %, pant for this line (kr)
+
+ ÖVRIGA RADER - räknas inte in i ingrediensernas pris
+ Pant 24x33cl            [Pant v]   96,00 kr   gäller [Läsk v]    [Ta bort]
+ Fraktavgift             [Frakt v] 150,00 kr                       [Ta bort]
+ [Text ______________ ]  [Belopp ______]    (sorten väljs av appen från texten, och kan ändras)
+
+ Summor   Raderna 1 398,00 kr   Fakturan 1 398,00 kr   Stämmer
+ [ Spara faktura ]        Spara går inte än: rad 3 saknar antal.   (only when something blocks)
+```
+
+### (b) A draft the AI filled in (reached after an upload, M3.5)
+
+```
+ Läst av AI från din fil. Rader med gul markering ska kontrolleras.   [ Allt ser rätt ut ]
+ Leverantör [Dryckesgrossisten AB  AI]  Datum [2026-12-09  AI]  Fakturanummer [2026-0042  AI]
+ Totalt enligt fakturan [1398,00  AI]    Raderna blir 1 398,00 kr: stämmer
+
+ VAROR                                         (the person's own file is shown beside the table, in the browser only)
+ Ingrediens        Antal    Storlek       Belopp
+ [Läsk       AI]   [ 96 AI] [ 33 AI][cl]  [1056,00 AI]    "Läst av AI, kontrollera"   [Jag har kollat]
+ [  (välj)    ]    [ 6  AI] [ 70 AI][cl]  [ 690,00 AI]    <- ingredient left blank (red frame): AI was not sure
+ [Ta bort] ...
+
+ ÖVRIGA RADER - räknas inte in i ingrediensernas pris
+ Pant 24x33cl  [Pant v] 96,00 kr  gäller [Läsk v]  AI        Fraktavgift [Frakt v] 150,00 kr  AI
+
+ [ Spara faktura ]   Spara går inte än: rad 2 saknar ingrediens.
+```
+A value read by AI has the yellow mark and the word "AI" until the person has touched the row, pressed "Jag har kollat" or "Allt ser rätt ut". A value the AI left blank is shown blank with a red frame and blocks Save with a plain reason. The AI never fills a price or a quantity it was unsure of (decision 7 in section 2). Until M3.5 exists there is no way to reach (b) in the browser, so it is proved by component tests that give the screen a draft with AI-filled values; the hand check for it comes in M3.5.
+
+### What changes under the hood
+
+1. **API, small:** `total_ex_moms` becomes optional on `check` and on confirm. Left out, the API uses the sum of the lines (it does the maths, as always) and the answer says the total was not given, so there is nothing to compare and no mismatch. Typed, it is compared exactly as today. The stored value is always a number, so no data-model change. The answer also carries the resolved total.
+2. **State:** the form's one list of lines becomes two: items (ingredient lines) and other lines (pant, freight, discount, other). Sent to the API as items first, then other lines, then the attached pant lines of M3.2c; problems are mapped back by group and position (the same idea as M3.2c, generalised).
+3. **Automatic checking:** after the person pauses typing (about 0.7 s) and every ingredient line has its four boxes filled in, the screen calls `check` by itself and shows the totals bar and per-line prices. A refused draft from this automatic check shows nothing (the person is not finished); problems appear when the person presses Save. The "Kontrollera" button goes away.
+4. **Text default:** choosing an ingredient fills the text box with its name if the text box is empty (nothing sent to the server for this; it is only the box).
+5. **Ingredient picker:** an input with a suggestion list (the browser's own `datalist`: type a few letters, pick one), instead of a plain list. No new package. The "new ingredient" form stays below the invoice.
+6. **Blanks and reasons:** a required box that is blank is framed; Save is disabled and a line under it says why, in plain words, for the first problem.
+7. **Unsaved changes:** leaving with an edited draft (a link, the back button, closing the tab) asks first. For links and the back button the app moves from `BrowserRouter` to a data router (`createBrowserRouter`), which React Router's `useBlocker` needs; for closing the tab the browser's own `beforeunload` is used. Nothing of the draft goes to browser storage.
+8. **Generic part:** one `InvoiceReview` component takes an initial draft and per-field "AI" marks; the manual page gives it an empty draft and no marks. Anything M5 (recipes) may reuse is only what the two invoice cases share: the marks, the blank framing, the reason-under-Save, the unsaved-changes guard.
+
+### Commits (each passes check-all)
+1. API: optional total (resolved total in the answer), tests, OpenAPI and types.
+2. Pure parts with tests: the two-list state, `toDraft`, problem mapping, defaults (text = ingredient name), blank detection and the Save reason.
+3. The screen for the manual path: header, items, other lines, automatic checking, totals bar, picker; the M3.2 form is replaced; tests (the M3.2 behaviours are kept).
+4. AI marks, blank framing, "Jag har kollat" and "Allt ser rätt ut", the unsaved-changes guard (data router); tests with an AI-filled draft.
+
+### Tests (besides the ones that move over from M3.2)
+Total left empty sums the lines and shows no mismatch; a typed total that differs shows the difference and the tick; text defaults to the ingredient name and a typed text is not overwritten; unit follows the ingredient; an other line's kind comes from its text and the person's choice sticks; a discount can be attached to a product; automatic check runs after a pause and not while a line is incomplete; a refused automatic check shows nothing; Save disabled with the right reason for each blank kind; AI marks appear and clear on touch, on "Jag har kollat" and on "Allt ser rätt ut"; a value the AI left blank is framed; leaving with changes asks, leaving without does not; nothing in `localStorage` or `sessionStorage`; the signed-out test for each call the screen makes; sv/en parity; labels and keyboard use; phone width 375 px.
+
+### Questions for the owner (recommendation first)
+1. **Optional top total.** Recommended: yes, as above. The cost: a person who leaves it empty gets no check against the printed total (the screen says so in one line). Alternative: pre-fill the box with the sum and let the person overwrite it; that needs the same API change plus a box that changes by itself while typing, which is confusing.
+2. **Automatic checking replaces the Check button.** Recommended: yes. Alternative: keep the button.
+3. **Moving to a data router** for the unsaved-changes guard on links. Recommended: yes, it is a small change in `main.tsx` and the test helper. Alternative: guard only closing the tab and the back button of the browser.
+4. **The ingredient picker as input plus datalist** (no package). Recommended: yes. Alternative: an accessible combobox library (a new dependency, to be approved).
+5. **(b) cannot be seen in the browser until M3.5.** Recommended: accept and prove it with component tests now.
