@@ -114,7 +114,7 @@ const CHECKED = {
   warnings: [],
 }
 
-function serve(extra: Record<string, (r: Request) => Response> = {}) {
+function serve(extra: Record<string, (r: Request) => Response | Promise<Response>> = {}) {
   return fakeApi({
     'GET /api/auth/me': () => (ended ? apiError(401, 'not_signed_in') : json(ME_WITH_VENUE)),
     'GET /api/units': () => json(UNITS),
@@ -340,7 +340,9 @@ describe('typing in an invoice', () => {
     await screen.findByText('Raderna stämmer med totalen.')
     await waitFor(() => expect(screen.getByLabelText('Leverantör')).toBeEnabled()) // request finished
     type('Totalt utan moms (kr)', '1')
-    expect(screen.queryByText('Raderna stämmer med totalen.')).not.toBeInTheDocument()
+    await waitFor(() =>
+      expect(screen.queryByText('Raderna stämmer med totalen.')).not.toBeInTheDocument(),
+    )
   })
 
   it('keeps the unit when the ingredient is changed to one of the same kind and back', async () => {
