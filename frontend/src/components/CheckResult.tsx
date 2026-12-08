@@ -23,7 +23,7 @@ export default function CheckResult({ result, typedTotal }: Props) {
         <dt>{t('invoices.linesSum')}</dt>
         <dd>{kr(result.lines_sum)}</dd>
         <dt>{t('invoices.typedTotal')}</dt>
-        <dd>{kr(typedTotal)}</dd>
+        <dd>{typedTotal.trim() === '' ? t('invoices.notFilledIn') : kr(typedTotal)}</dd>
         <dt>{t('invoices.difference')}</dt>
         <dd className={result.mismatch ? styles.bad : undefined}>{kr(result.difference)}</dd>
         {result.to_pay_difference !== null && (

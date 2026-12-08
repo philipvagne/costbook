@@ -246,6 +246,7 @@ I stop at the end of every step for your review, run `./scripts/check-all.sh` an
 6. The review page warns before leaving with unsaved changes, with no browser storage of contents (section 6).
 7. M3.1 is split into M3.1a (tables, guard) and M3.1b (routes), each with hand checks (section 10).
 8. M3.1b decisions: `discount_for_line` in a draft is the 1-based line number of an earlier ingredient line (drafts have no ids yet). A "mismatch" (needs the person's tick to confirm) means the lines sum differs from the total ex moms, or total ex moms + moms + rounding differs from the total to pay when that is known. A difference between the moms on the invoice and moms worked out from the line rates is only a warning (`moms_differs`), because suppliers round moms differently. `check` answers 422 with all problems at once. The invoice list shows the newest 200.
+9. M3.2 decisions: the ingredient picker in the manual form is a plain list (a search box comes with the review screen in M3.4). "New ingredient" is a second form below the invoice form (a form cannot sit inside a form) and a new ingredient is picked by hand. The price history marks a price "from an invoice" but does not link to the invoice yet (the price answer has `source`, not the invoice id). The warning before leaving with unsaved changes stays in M3.4. The known limits (pant and freight never counted; no credit notes or foreign currency) are shown as one line on the new-invoice page.
 
 ## 13. Risks
 

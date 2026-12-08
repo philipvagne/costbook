@@ -252,6 +252,8 @@
     "deleteAsk_one": "Delete the invoice? The {{count}} price it made on your ingredients goes away too.",
     "deleteAsk_other": "Delete the invoice? The {{count}} prices it made on your ingredients go away too.",
     "deleteYes": "Yes, delete",
-    "deleting": "Deleting …"
+    "deleting": "Deleting …",
+    "limits": "Deposit (pant) and freight are never counted in an ingredient's price. Credit notes and foreign currency are not supported yet.",
+    "notFilledIn": "Not filled in"
   }
 }

@@ -252,6 +252,8 @@
     "deleteAsk_one": "Ta bort fakturan? Det {{count}} pris den gav på ingredienserna försvinner också.",
     "deleteAsk_other": "Ta bort fakturan? De {{count}} priser den gav på ingredienserna försvinner också.",
     "deleteYes": "Ja, ta bort",
-    "deleting": "Tar bort …"
+    "deleting": "Tar bort …",
+    "limits": "Pant och frakt räknas aldrig in i ingrediensens pris. Kreditnotor och utländsk valuta stöds inte än.",
+    "notFilledIn": "Inte ifyllt"
   }
 }

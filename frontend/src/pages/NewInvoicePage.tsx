@@ -43,6 +43,7 @@ export default function NewInvoicePage() {
       </p>
       <h2>{t('invoices.newTitle')}</h2>
       <p>{t('invoices.draftNotice')}</p>
+      <p>{t('invoices.limits')}</p>
       <InvoiceForm
         venueId={venueId}
         check={check}

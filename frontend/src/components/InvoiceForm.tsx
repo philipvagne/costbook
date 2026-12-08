@@ -52,9 +52,15 @@ export default function InvoiceForm({ venueId, check, save, ingredients, units, 
     check.data?.mismatch === true ||
     (save.error instanceof ApiError && save.error.code === 'total_mismatch_not_acknowledged')
 
-  // After a refused draft the cursor goes to the first box that is wrong.
+  // After a refused draft the cursor goes to the first box that is wrong. (`problems` is worked
+  // out from `error`, which is a new object for every new answer: that is why only `error` is
+  // listed below.)
   useEffect(() => {
-    if (problems.length > 0 && !busy) document.getElementById(inputId(problems[0]))?.focus()
+    if (problems.length > 0 && !busy) {
+      // If that box is not drawn (for example its line changed kind), the summary gets the cursor.
+      const box = document.getElementById(inputId(problems[0]))
+      ;(box ?? document.getElementById('problems-summary'))?.focus()
+    }
   }, [error, busy]) // eslint-disable-line react-hooks/exhaustive-deps -- only when a new error arrives
 
   // Any edit makes an old check and old errors out of date.
@@ -70,9 +76,15 @@ export default function InvoiceForm({ venueId, check, save, ingredients, units, 
   }
   function editLine(index: number, field: keyof LineValues, value: string) {
     if (busy) return
+    const noLongerIngredient = field === 'kind' && value !== 'ingredient'
     setLines(
       lines.map((line, i) => {
-        if (i !== index) return line
+        // A discount that pointed at this line must not keep pointing at a non-ingredient line.
+        if (i !== index) {
+          return noLongerIngredient && line.discountFor === String(index + 1)
+            ? { ...line, discountFor: '' }
+            : line
+        }
         const changed = { ...line, [field]: value }
         // A new ingredient brings its own kind of units: keep the unit if it still fits.
         if (field === 'ingredientId') {
@@ -219,7 +231,11 @@ export default function InvoiceForm({ venueId, check, save, ingredients, units, 
         </button>
       </div>
 
-      {problems.length > 0 && <p role="alert">{t('invoices.problemsSummary')}</p>}
+      {problems.length > 0 && (
+        <p id="problems-summary" role="alert" tabIndex={-1}>
+          {t('invoices.problemsSummary')}
+        </p>
+      )}
       {otherError && <ErrorMessage error={otherError} />}
       {check.data && <CheckResult result={check.data} typedTotal={header.totalExMoms} />}
       {needsTick && (

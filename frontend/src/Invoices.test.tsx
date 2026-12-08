@@ -295,13 +295,14 @@ describe('typing in an invoice', () => {
     let release: () => void = () => {}
     const slow = new Promise<void>((resolve) => (release = resolve))
     const requests = serve({
-      [`POST ${BASE}`]: () => {
-        void slow
+      [`POST ${BASE}`]: async () => {
+        await slow // the answer is held back, so both presses happen while it is on its way
         return json(invoiceOut(), 201)
       },
     })
     renderApp('/v/v1/invoices/new')
     await fillOneLine()
+    // (The button is also disabled at once, so this shows the outcome, not which guard did it.)
     const save = screen.getByRole('button', { name: 'Spara faktura' })
     fireEvent.click(save)
     fireEvent.click(save)
@@ -320,6 +321,50 @@ describe('typing in an invoice', () => {
     expect(
       await screen.findByText('Du har redan sparat en faktura med samma leverantör och nummer.'),
     ).toBeInTheDocument()
+  })
+
+  it('shows the tick box when a save is refused for a mismatch, even without a check first', async () => {
+    serve({ [`POST ${BASE}`]: () => apiError(422, 'total_mismatch_not_acknowledged') })
+    renderApp('/v/v1/invoices/new')
+    await fillOneLine()
+    click('Spara faktura')
+    expect(await screen.findByLabelText(/Spara fakturan ändå/)).toBeInTheDocument()
+    expect(screen.getByText(/Kryssa i rutan/)).toBeInTheDocument()
+  })
+
+  it('throws away an old check and old errors as soon as anything is edited', async () => {
+    serve({ [`POST ${BASE}/check`]: () => json(CHECKED) })
+    renderApp('/v/v1/invoices/new')
+    await fillOneLine()
+    click('Kontrollera')
+    await screen.findByText('Raderna stämmer med totalen.')
+    await waitFor(() => expect(screen.getByLabelText('Leverantör')).toBeEnabled()) // request finished
+    type('Totalt utan moms (kr)', '1')
+    expect(screen.queryByText('Raderna stämmer med totalen.')).not.toBeInTheDocument()
+  })
+
+  it('keeps the unit when the ingredient is changed to one of the same kind and back', async () => {
+    serve()
+    renderApp('/v/v1/invoices/new')
+    await screen.findByLabelText('Leverantör')
+    type('Ingrediens', 'cola')
+    type('Enhet', 'dl')
+    type('Ingrediens', 'flour')
+    expect(screen.getByLabelText('Enhet')).toHaveValue('kg')
+    type('Ingrediens', 'cola')
+    expect(screen.getByLabelText('Enhet')).toHaveValue('cl') // weight unit does not fit: default
+  })
+
+  it('clears a discount when the line it pointed at stops being an ingredient line', async () => {
+    serve()
+    renderApp('/v/v1/invoices/new')
+    await screen.findByLabelText('Leverantör')
+    click('Lägg till rad')
+    fireEvent.change(screen.getAllByLabelText('Typ av rad')[1], { target: { value: 'discount' } })
+    fireEvent.change(screen.getByLabelText('Rabatten gäller'), { target: { value: '1' } })
+    expect(screen.getByLabelText('Rabatten gäller')).toHaveValue('1')
+    fireEvent.change(screen.getAllByLabelText('Typ av rad')[0], { target: { value: 'pant' } })
+    expect(screen.getByLabelText('Rabatten gäller')).toHaveValue('')
   })
 
   it('removing a line keeps the numbers right for a discount that points at a later line', async () => {
@@ -372,7 +417,16 @@ describe('one saved invoice', () => {
   })
 
   it('asks in two steps, says the prices go away too, and goes back to the list', async () => {
-    const requests = serve({ [`DELETE ${BASE}/i1`]: () => new Response(null, { status: 204 }) })
+    let deleted = false
+    const requests = serve({
+      [`DELETE ${BASE}/i1`]: () => {
+        deleted = true
+        return new Response(null, { status: 204 })
+      },
+      // like the real API: a deleted invoice is gone (404)
+      [`GET ${BASE}/i1`]: () => (deleted ? apiError(404, 'not_found') : json(invoiceOut())),
+      [`GET ${BASE}`]: () => json([]),
+    })
     renderApp('/v/v1/invoices/i1')
     await screen.findByRole('heading', { name: /Dryckesgrossisten AB/ })
     click('Ta bort fakturan')
@@ -386,6 +440,9 @@ describe('one saved invoice', () => {
     click('Ja, ta bort')
     await waitFor(() => expect(screen.getByTestId('address')).toHaveTextContent('/v/v1/invoices'))
     expect(sent(requests, `DELETE ${BASE}/i1`)).toHaveLength(1)
+    // the page never asked for the deleted invoice again (that would flash "not found")
+    expect(sent(requests, `GET ${BASE}/i1`)).toHaveLength(1)
+    expect(screen.queryByText('Vi hittar inte det du letar efter.')).not.toBeInTheDocument()
   })
 
   it('is "not found" for another venue’s invoice', async () => {

@@ -91,6 +91,7 @@ export function useSaveInvoice(venueId: string) {
 
 export function useDeleteInvoice(venueId: string, id: string) {
   const refresh = useRefreshAll(venueId)
+  const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async () => {
       const { error, response } = await call(() =>
@@ -100,7 +101,13 @@ export function useDeleteInvoice(venueId: string, id: string) {
       )
       if (!response.ok) fail(error)
     },
-    onSuccess: refresh,
+    // Refresh the list and the ingredients, but NOT this invoice's own page query: the API now
+    // answers 404 for it, and the page would flash "not found" before it moves on to the list.
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: listKey(venueId) }),
+        queryClient.invalidateQueries({ queryKey: ['ingredients', venueId] }),
+      ]),
     onError: refresh, // "not found" means it is gone already: show the truth
   })
 }

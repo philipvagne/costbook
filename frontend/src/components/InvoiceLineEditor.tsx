@@ -134,7 +134,12 @@ export default function InvoiceLineEditor({
           <label htmlFor={id('discount_for_line')}>{t('invoices.discountForLabel')}</label>
           <select
             id={id('discount_for_line')}
-            aria-describedby={`${id('discount_for_line')}-hint`}
+            aria-describedby={[
+              `${id('discount_for_line')}-hint`,
+              at('discount_for_line') ? `${id('discount_for_line')}-error` : '',
+            ]
+              .filter(Boolean)
+              .join(' ')}
             aria-invalid={at('discount_for_line') ? true : undefined}
             value={line.discountFor}
             onChange={(event) => onChange('discountFor', event.target.value)}
@@ -150,7 +155,7 @@ export default function InvoiceLineEditor({
             {t('invoices.discountForHint')}
           </p>
           {at('discount_for_line') && (
-            <p role="alert" className={fields.error}>
+            <p id={`${id('discount_for_line')}-error`} role="alert" className={fields.error}>
               {t(`errors.${at('discount_for_line')}`, { defaultValue: t('errors.unknown') })}
             </p>
           )}
