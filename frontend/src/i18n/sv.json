@@ -351,7 +351,8 @@
       "draftIntro": "Det här lästes av. Rätta det som är fel och spara när det stämmer. Inget är sparat än.",
       "showFile": "Visa din fil",
       "fileTitle": "Din fil (visas bara här i webbläsaren)",
-      "fileAlt": "Din fil"
+      "fileAlt": "Din fil",
+      "openInTab": "Öppna filen i en ny flik"
     }
   },
   "matches": {

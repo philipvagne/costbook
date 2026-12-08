@@ -351,7 +351,8 @@
       "draftIntro": "This is what was read. Correct anything wrong and save when it is right. Nothing is saved yet.",
       "showFile": "Show your file",
       "fileTitle": "Your file (only shown here in the browser)",
-      "fileAlt": "Your file"
+      "fileAlt": "Your file",
+      "openInTab": "Open the file in a new tab"
     }
   },
   "matches": {

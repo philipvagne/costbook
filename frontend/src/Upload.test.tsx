@@ -305,7 +305,7 @@ describe('the draft after an upload', () => {
     await screen.findByRole('heading', { name: 'Kontrollera fakturan' })
     expect(URL.createObjectURL).toHaveBeenCalledTimes(1)
     const frame = screen.getByTitle('Din fil (visas bara här i webbläsaren)')
-    expect(frame).toHaveAttribute('src', 'blob:the-file')
+    expect(frame).toHaveAttribute('src', 'blob:the-file#view=FitH') // page-width view
     cleanup()
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:the-file')
   })
@@ -315,7 +315,23 @@ describe('the draft after an upload', () => {
     await openPage()
     await pick(png(), 'Ta ett foto')
     await screen.findByRole('heading', { name: 'Kontrollera fakturan' })
-    expect(screen.getByRole('img', { name: 'Din fil' })).toHaveAttribute('src', 'blob:the-file')
+    const picture = screen.getByRole('img', { name: 'Din fil' })
+    expect(picture).toHaveAttribute('src', 'blob:the-file')
+    // a click on the picture opens it in a new tab
+    expect(picture.closest('a')).toHaveAttribute('href', 'blob:the-file')
+    expect(picture.closest('a')).toHaveAttribute('target', '_blank')
+  })
+
+  it('has a link that opens the same file in a new tab, for a PDF and for a photo', async () => {
+    serve()
+    await openPage()
+    await pick(pdf())
+    await screen.findByRole('heading', { name: 'Kontrollera fakturan' })
+    const link = screen.getByRole('link', { name: 'Öppna filen i en ny flik' })
+    expect(link).toHaveAttribute('href', 'blob:the-file')
+    expect(link).toHaveAttribute('target', '_blank')
+    expect(link.getAttribute('rel')).toContain('noopener')
+    expect(URL.createObjectURL).toHaveBeenCalledTimes(1) // the same address, nothing new, no upload
   })
 
   it('saves with the batch id, and the saved invoice opens', async () => {

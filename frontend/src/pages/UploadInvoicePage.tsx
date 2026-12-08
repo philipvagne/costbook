@@ -35,10 +35,23 @@ function FilePreview({ url, type }: { url: string; type: string }) {
   return (
     <details className={styles.file} open={wide}>
       <summary>{t('invoices.upload.showFile')}</summary>
+      <p>
+        <a href={url} target="_blank" rel="noopener noreferrer">
+          {t('invoices.upload.openInTab')}
+        </a>
+      </p>
       {type === 'application/pdf' ? (
-        <iframe className={styles.preview} src={url} title={t('invoices.upload.fileTitle')} />
+        // #view=FitH: the PDF viewer opens at the width of the box, so the text is readable.
+        <iframe
+          className={styles.preview}
+          src={`${url}#view=FitH`}
+          title={t('invoices.upload.fileTitle')}
+        />
       ) : (
-        <img className={styles.preview} src={url} alt={t('invoices.upload.fileAlt')} />
+        // A click on the picture opens it in a new tab, where the browser can zoom it.
+        <a href={url} target="_blank" rel="noopener noreferrer">
+          <img className={styles.preview} src={url} alt={t('invoices.upload.fileAlt')} />
+        </a>
       )}
     </details>
   )

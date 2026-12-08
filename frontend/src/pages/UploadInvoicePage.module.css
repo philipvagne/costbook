@@ -66,5 +66,6 @@
 }
 
 iframe.preview {
-  height: 75vh;
+  height: 80vh;
+  min-height: 70vh;
 }
