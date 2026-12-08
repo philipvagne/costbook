@@ -480,7 +480,6 @@ export default function InvoiceReview({
       {blocker.state === 'blocked' && (
         <div
           role="alertdialog"
-          aria-modal="true"
           aria-labelledby="leave-title"
           className={styles.dialog}
           onKeyDown={(event) => event.key === 'Escape' && blocker.reset()}

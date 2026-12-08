@@ -377,3 +377,10 @@ Total left empty sums the lines and shows no mismatch; a typed total that differ
 5. **(b) cannot be seen in the browser until M3.5.** Recommended: accept and prove it with component tests now.
 
 **Approved answers (2026-12-09).** (1) Optional total: yes, wording above. (2) Automatic check: yes, debounced about 500 ms; an answer that arrives after a newer request was sent never overwrites the newer one; no red errors for a line still being filled in: they show after the person leaves a box, or on Save. (3) Data router: yes, as its own first commit with check-all green before anything is built on it (done: commit "M3.4 part 0"). (4) Ingredient input with the browser's suggestion list, no new package; text that matches no ingredient shows "Välj en ingrediens" and blocks Save; "new ingredient" keeps working. (5) The AI draft is proved with fixture drafts in component tests.
+
+### M3.4 as built (deviations and decisions)
+
+- The automatic check's own `invalid_invoice` problems are shown next to a box once the person has left it (the plan said a refused automatic check shows nothing). Reason: a typed "abc" amount is then visible before Save. Covered by a test.
+- The leave question is an `alertdialog` without `aria-modal` (no focus trap); focus starts on "Stanna kvar" and Escape closes it.
+- On an ingredient line, a remembered text (from the "Fler uppgifter" text box) fills in the ingredient only when none is chosen. A pant or freight word typed on an ingredient line is not moved to "other lines".
+- `InvoiceReview` takes an `initial` draft with AI marks; no page passes one until M3.5.
