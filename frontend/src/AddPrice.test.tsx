@@ -204,4 +204,27 @@ describe('errors when adding a price', () => {
     expect(gets(requests).length).toBeGreaterThanOrEqual(2)
     expect(screen.getByLabelText(PRICE)).toBeDisabled()
   })
+
+  it('removes the "Sparat" line when the ingredient is archived on the same page', async () => {
+    let archived = false
+    fakeApi({
+      'GET /api/auth/me': () => json(ME_WITH_VENUE),
+      'GET /api/units': () => json(UNITS),
+      [`GET ${PATH}`]: () => json(detail('Vodka', [priceRow('p1', '2026-06-01')], { archived })),
+      [`POST ${PATH}/prices`]: () => json(added('p2', stockholmToday()), 201),
+      [`PATCH ${PATH}`]: () => {
+        archived = true
+        return json(detail('Vodka', [priceRow('p1', '2026-06-01')], { archived }))
+      },
+      'GET /api/venues/v1/ingredients': () => json([ingredient('Vodka')]),
+    })
+    await open()
+    fill()
+    save()
+    expect(await screen.findByText('Sparat: 445,71 kr per l')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Arkivera' }))
+    expect(await screen.findByText('(Arkiverad)')).toBeInTheDocument()
+    expect(screen.getByLabelText(PRICE)).toBeDisabled()
+    expect(screen.queryByText('Sparat: 445,71 kr per l')).toBeNull()
+  })
 })
