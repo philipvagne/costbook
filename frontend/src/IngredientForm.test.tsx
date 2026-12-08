@@ -190,6 +190,7 @@ describe('while a save is on its way', () => {
     save()
     await waitFor(() => expect(screen.getByLabelText('Namn')).toBeDisabled())
     type('Namn', 'Vodka2') // ignored: a typed letter must not disturb the request on its way
+    expect(screen.getByLabelText('Namn')).toHaveValue('Vodka')
     answer(json(ingredient('Vodka'), 201))
     expect(await screen.findByText('Sparat: Vodka')).toBeInTheDocument()
     await waitFor(() => expect(screen.getByLabelText('Namn')).toHaveFocus())
@@ -197,6 +198,22 @@ describe('while a save is on its way', () => {
     save()
     expect(await screen.findByText('Sparat: Gin')).toBeInTheDocument()
     expect(posts(requests)).toHaveLength(2)
+  })
+})
+
+describe('an error that arrives while the form is locked', () => {
+  it('still puts the cursor in the field it is about', async () => {
+    let answer: (response: Response) => void = () => {}
+    const slow = new Promise<Response>((resolve) => (answer = resolve))
+    serve(() => slow as unknown as Response)
+    await openForm()
+    type('Namn', 'Vodka')
+    save()
+    await waitFor(() => expect(screen.getByLabelText('Namn')).toBeDisabled())
+    answer(apiError(409, 'duplicate_ingredient_name'))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Du har redan en ingrediens')
+    await waitFor(() => expect(screen.getByLabelText('Namn')).toHaveFocus())
+    expect(screen.getByLabelText('Namn')).not.toBeDisabled()
   })
 })
 

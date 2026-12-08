@@ -80,6 +80,7 @@ Both imports (invoices, recipes) work the same way: **upload → AI draft → re
 
 ### Next
 Waste/trim yield, sub-recipes, weight↔volume conversion, price-change alerts, several suppliers per ingredient, Excel/CSV price-list import, stock counts, notes on competitor prices, more login providers (Apple, Microsoft), BankID.
+- Show the price date in the person's own format in the ingredient list (today it is the plain `2026-12-01`, in both languages). From the M2.4 review.
 
 ### Out of scope
 Ordering, scheduling, POS integration, accounting integration.
