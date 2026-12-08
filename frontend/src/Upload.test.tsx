@@ -319,10 +319,11 @@ describe('the draft after an upload', () => {
     expect(picture).toHaveAttribute('src', 'blob:the-file')
     // a click on the picture opens it in a new tab
     expect(picture.closest('a')).toHaveAttribute('href', 'blob:the-file')
+    expect(picture.closest('a')).toHaveAttribute('aria-label', 'Öppna filen i en ny flik')
     expect(picture.closest('a')).toHaveAttribute('target', '_blank')
   })
 
-  it('has a link that opens the same file in a new tab, for a PDF and for a photo', async () => {
+  it('has a link that opens the same file in a new tab', async () => {
     serve()
     await openPage()
     await pick(pdf())

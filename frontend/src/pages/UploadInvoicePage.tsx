@@ -49,7 +49,12 @@ function FilePreview({ url, type }: { url: string; type: string }) {
         />
       ) : (
         // A click on the picture opens it in a new tab, where the browser can zoom it.
-        <a href={url} target="_blank" rel="noopener noreferrer">
+        <a
+          href={url}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={t('invoices.upload.openInTab')}
+        >
           <img className={styles.preview} src={url} alt={t('invoices.upload.fileAlt')} />
         </a>
       )}
