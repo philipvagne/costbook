@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import AiTag, { aiHintId } from './AiTag'
 import type { Ingredient, Units } from '../api/ingredients'
 import { domId, ingredientNamed, type FieldRef, type ItemValues } from '../lib/invoiceReview'
 import { unitsOfFamily, type Family } from '../lib/units'
@@ -13,6 +14,8 @@ type Props = {
   units: Units | undefined
   listId: string // the <datalist> with the venue's ingredient names
   errorOf: (ref: FieldRef) => string | undefined
+  aiOf: (ref: FieldRef) => boolean
+  onChecked: () => void // "I have checked this line": its AI marks go away
   onChange: (field: keyof ItemValues, value: string) => void
   onLeave: (ref: FieldRef) => void
   onTextLeave: () => void // the person left the text box: time to ask for a suggestion
@@ -29,6 +32,8 @@ export default function ReviewItem({
   units,
   listId,
   errorOf,
+  aiOf,
+  onChecked,
   onChange,
   onLeave,
   onTextLeave,
@@ -42,11 +47,23 @@ export default function ReviewItem({
     onChange: (value: string) => onChange(field, value),
     onBlur: () => onLeave(ref(name)),
     errorCode: errorOf(ref(name)),
+    ai: aiOf(ref(name)) && (item[field] as string) !== '',
   })
   const chosen = ingredientNamed(item.ingredientText, ingredients)
   const unitOptions = chosen ? unitsOfFamily(units, chosen.unit_family as Family) : []
   const unitId = domId(ref('unit'))
   const unitError = errorOf(ref('unit'))
+  const unitAi = aiOf(ref('unit'))
+  const rowHasAi = [
+    'ingredient',
+    'packs',
+    'size',
+    'unit',
+    'total',
+    'text',
+    'momsRate',
+    'pant',
+  ].some((field) => aiOf(ref(field)))
   // A problem in a box behind "more" opens it, so the message is never hidden.
   const hiddenError = ['text', 'momsRate', 'pant'].some((field) => errorOf(ref(field)))
 
@@ -71,10 +88,16 @@ export default function ReviewItem({
         />
         <div className={fields.field}>
           <label htmlFor={unitId}>{t('invoices.unitLabel')}</label>
+          {unitAi && <AiTag id={unitId} />}
           <select
             id={unitId}
+            data-ai={unitAi ? 'true' : undefined}
             aria-invalid={unitError ? true : undefined}
-            aria-describedby={unitError ? `${unitId}-error` : undefined}
+            aria-describedby={
+              [unitError ? `${unitId}-error` : '', unitAi ? aiHintId(unitId) : '']
+                .filter(Boolean)
+                .join(' ') || undefined
+            }
             value={item.unit}
             disabled={!chosen}
             onChange={(event) => onChange('unit', event.target.value)}
@@ -123,6 +146,15 @@ export default function ReviewItem({
         </div>
       </details>
       <div className={styles.actions}>
+        {rowHasAi && (
+          <button
+            type="button"
+            onClick={onChecked}
+            aria-label={t('invoices.review.ai.checkedRow', { n: number })}
+          >
+            {t('invoices.review.ai.checked')}
+          </button>
+        )}
         <button
           type="button"
           onClick={onRemove}

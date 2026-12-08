@@ -57,3 +57,31 @@
   flex-direction: column;
   gap: var(--space-3);
 }
+
+/* Something the AI read from the invoice and the person has not checked yet: a yellow box AND
+   the word "AI", so the colour is never the only sign. */
+.field input[data-ai='true'],
+.field select[data-ai='true'] {
+  background: #fff3b0;
+  color: #1a1a1a;
+}
+
+.aiTag {
+  align-self: flex-start;
+  font-size: 0.8rem;
+  font-weight: bold;
+  background: #fff3b0;
+  color: #1a1a1a;
+  border: 1px solid #b38f00;
+  border-radius: 4px;
+  padding: 0 var(--space-1);
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

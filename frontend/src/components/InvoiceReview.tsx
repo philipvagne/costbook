@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router-dom'
+import { useBlocker, useNavigate } from 'react-router-dom'
 import { ApiError } from '../api/errors'
 import type { Ingredient, Units } from '../api/ingredients'
 import type { CheckAnswer, useCheckInvoice, useSaveInvoice } from '../api/invoices'
@@ -36,7 +36,17 @@ import ReviewOther from './ReviewOther'
 
 export const CHECK_DELAY_MS = 500 // the pause after the last key press before the API is asked
 
+// A draft that is already filled in (read by the AI, M3.5), and the boxes the AI filled in. The
+// manual page passes nothing and starts empty.
+export type InitialDraft = {
+  header: HeaderValues
+  items: ItemValues[]
+  others: OtherValues[]
+  marks: string[] // mark ids (see markId): "h:supplier", "i:1:packs", "o:3:total" ...
+}
+
 type Props = {
+  initial?: InitialDraft
   venueId: string
   check: ReturnType<typeof useCheckInvoice> // the page owns the requests; this screen fills in
   save: ReturnType<typeof useSaveInvoice>
@@ -54,6 +64,7 @@ type Checked = { draft: string; answer?: CheckAnswer; error?: unknown }
 // in the browser's storage). The API is asked to check it by itself a moment after the last key
 // press; every number shown comes from the API, nothing is added up here.
 export default function InvoiceReview({
+  initial,
   venueId,
   check,
   save,
@@ -64,15 +75,36 @@ export default function InvoiceReview({
 }: Props) {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const [header, setHeader] = useState<HeaderValues>(() => emptyHeader(today))
-  const [items, setItems] = useState<ItemValues[]>([emptyItem(1)])
-  const [others, setOthers] = useState<OtherValues[]>([])
-  const [nextKey, setNextKey] = useState(2)
+  const [header, setHeader] = useState<HeaderValues>(() => initial?.header ?? emptyHeader(today))
+  const [items, setItems] = useState<ItemValues[]>(() => initial?.items ?? [emptyItem(1)])
+  const [others, setOthers] = useState<OtherValues[]>(() => initial?.others ?? [])
+  const [nextKey, setNextKey] = useState(
+    () =>
+      Math.max(
+        1,
+        ...(initial?.items ?? []).map((i) => i.key),
+        ...(initial?.others ?? []).map((o) => o.key),
+      ) + 1,
+  )
   const [acknowledged, setAcknowledged] = useState(false)
-  const [visited, setVisited] = useState<Set<string>>(new Set()) // boxes the person has left
+  // Boxes the person has left. For a draft from the AI, every box the AI left blank (or could
+  // not match to an ingredient) counts as left from the start, so it is framed red at once.
+  const [visited, setVisited] = useState<Set<string>>(() =>
+    initial
+      ? new Set(
+          blockers(initial.header, initial, ingredients)
+            .filter((stop) => stop.code !== 'noLines')
+            .map((stop) => markId(stop.ref)),
+        )
+      : new Set(),
+  )
+  const [marks, setMarks] = useState<Set<string>>(() => new Set(initial?.marks)) // AI values not yet checked
   const [triedSave, setTriedSave] = useState(false)
   const [checked, setChecked] = useState<Checked | null>(null)
   const { busy, send } = useGuardedSend()
+  const [startedAs] = useState(() => JSON.stringify({ header, items, others })) // to tell if anything changed
+  const [saved, setSaved] = useState(false)
+  const savedNow = useRef(false) // the same fact for the leave guard, which must see it at once
   const newest = useRef(0) // the number of the newest check; an older answer is thrown away
 
   const rows = { items, others }
@@ -148,6 +180,20 @@ export default function InvoiceReview({
     }
   }, [save.error]) // eslint-disable-line react-hooks/exhaustive-deps -- only when a new error arrives
 
+  // The person touched a box (or said they checked it): its AI mark goes away.
+  function unmark(...ids: string[]) {
+    setMarks((was) => {
+      if (!ids.some((id) => was.has(id))) return was
+      const next = new Set(was)
+      ids.forEach((id) => next.delete(id))
+      return next
+    })
+  }
+  function unmarkRow(prefix: string) {
+    setMarks((was) => new Set([...was].filter((id) => !id.startsWith(prefix))))
+  }
+  const aiOf = (ref: FieldRef) => marks.has(markId(ref))
+
   // Any edit makes an old refusal out of date.
   function edited() {
     save.reset()
@@ -156,6 +202,7 @@ export default function InvoiceReview({
   function editHeader(field: keyof HeaderValues, value: string) {
     if (busy) return
     setHeader({ ...header, [field]: value })
+    unmark(`h:${field}`)
     edited()
   }
   function editItem(key: number, field: keyof ItemValues, value: string) {
@@ -164,10 +211,12 @@ export default function InvoiceReview({
       items.map((item) => {
         if (item.key !== key) return item
         const changed = { ...item, [field]: value }
+        unmark(`i:${key}:${field === 'ingredientText' ? 'ingredient' : field}`)
         // A new ingredient brings its own kind of units: keep the unit if it still fits.
         if (field === 'ingredientText') {
           const family = ingredientNamed(value, ingredients)?.unit_family as Family | undefined
           if (family) changed.unit = unitAfterKindChange(item.unit, family, units)
+          unmark(`i:${key}:unit`)
         }
         return changed
       }),
@@ -180,6 +229,7 @@ export default function InvoiceReview({
       others.map((other) => {
         if (other.key !== key) return other
         const changed = { ...other, [field]: value }
+        unmark(`o:${key}:${field}`)
         // The person's own choice of kind is final: no suggestion overwrites it.
         if (field === 'kind') {
           changed.kindTouched = true
@@ -286,9 +336,39 @@ export default function InvoiceReview({
     if (stops.length > 0 || tickMissing) return
     void send(
       () => save.mutateAsync({ ...draft, acknowledge_mismatch: acknowledged }),
-      (saved) => navigate(`/v/${venueId}/invoices/${saved.id}`),
+      (result) => {
+        savedNow.current = true // the invoice is safe now: leaving needs no question
+        setSaved(true)
+        navigate(`/v/${venueId}/invoices/${result.id}`)
+      },
     )
   }
+
+  // Leaving with an unsaved draft (a link, the back button, closing the tab) asks first. A draft
+  // that came from the AI counts as unsaved work from the start, even before it is touched.
+  const unsaved =
+    !saved && (initial !== undefined || JSON.stringify({ header, items, others }) !== startedAs)
+  const unsavedNow = useRef(false)
+  useEffect(() => {
+    unsavedNow.current = unsaved
+  })
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      !savedNow.current && unsavedNow.current && currentLocation.pathname !== nextLocation.pathname,
+  )
+  useEffect(() => {
+    if (!unsaved) return
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault() // the browser then shows its own "leave this page?" question
+      event.returnValue = ''
+    }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [unsaved])
+  const stayButton = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (blocker.state === 'blocked') stayButton.current?.focus()
+  }, [blocker.state])
 
   const listId = 'ingredient-names'
   const used = activeItems(items)
@@ -312,12 +392,21 @@ export default function InvoiceReview({
           header={header}
           today={today}
           errorOf={errorOf}
+          aiOf={aiOf}
           onChange={editHeader}
           onLeave={leave}
         />
         <h3 id="invoice-lines-heading" tabIndex={-1}>
           {t('invoices.linesHeading')}
         </h3>
+        {marks.size > 0 && (
+          <div className={styles.actions}>
+            <p>{t('invoices.review.ai.explain')}</p>
+            <button type="button" onClick={() => setMarks(new Set())}>
+              {t('invoices.review.ai.allOk')}
+            </button>
+          </div>
+        )}
         {items.map((item, index) => (
           <ReviewItem
             key={item.key}
@@ -327,6 +416,8 @@ export default function InvoiceReview({
             units={units}
             listId={listId}
             errorOf={errorOf}
+            aiOf={aiOf}
+            onChecked={() => unmarkRow(`i:${item.key}:`)}
             onChange={(field, value) => editItem(item.key, field, value)}
             onLeave={leave}
             onTextLeave={() => suggestIngredient(item.key, item.text)}
@@ -349,6 +440,8 @@ export default function InvoiceReview({
               other={other}
               items={used}
               errorOf={errorOf}
+              aiOf={aiOf}
+              onChecked={() => unmarkRow(`o:${other.key}:`)}
               onChange={(field, value) => editOther(other.key, field, value)}
               onTextLeave={() => suggestKind(other.key, other.text)}
               onLeave={leave}
@@ -383,6 +476,25 @@ export default function InvoiceReview({
           />{' '}
           {t('invoices.acknowledge')}
         </label>
+      )}
+      {blocker.state === 'blocked' && (
+        <div
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="leave-title"
+          className={styles.dialog}
+          onKeyDown={(event) => event.key === 'Escape' && blocker.reset()}
+        >
+          <p id="leave-title">{t('invoices.review.leave.ask')}</p>
+          <div className={styles.actions}>
+            <button type="button" ref={stayButton} onClick={() => blocker.reset()}>
+              {t('invoices.review.leave.stay')}
+            </button>
+            <button type="button" onClick={() => blocker.proceed()}>
+              {t('invoices.review.leave.go')}
+            </button>
+          </div>
+        </div>
       )}
       <div className={styles.bar}>
         {reason && (

@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import AiTag, { aiHintId } from './AiTag'
 import {
   domId,
   OTHER_KINDS,
@@ -16,6 +17,8 @@ type Props = {
   other: OtherValues
   items: ItemValues[] // what a pant or discount can belong to (only the rows in use)
   errorOf: (ref: FieldRef) => string | undefined
+  aiOf: (ref: FieldRef) => boolean
+  onChecked: () => void // "I have checked this line": its AI marks go away
   onChange: (field: keyof OtherValues, value: string) => void
   onTextLeave: () => void // the person left the text box: time to ask for a suggestion
   onLeave: (ref: FieldRef) => void
@@ -29,6 +32,8 @@ export default function ReviewOther({
   other,
   items,
   errorOf,
+  aiOf,
+  onChecked,
   onChange,
   onTextLeave,
   onLeave,
@@ -39,6 +44,9 @@ export default function ReviewOther({
   const kindId = domId(ref('kind'))
   const attachId = domId(ref('attachesTo'))
   const attachError = errorOf(ref('attachesTo'))
+  const kindAi = aiOf(ref('kind'))
+  const attachAi = aiOf(ref('attachesTo'))
+  const rowHasAi = ['kind', 'text', 'total', 'attachesTo'].some((field) => aiOf(ref(field)))
   const canAttach = other.kind === 'pant' || other.kind === 'discount'
 
   return (
@@ -46,9 +54,15 @@ export default function ReviewOther({
       <legend>{t('invoices.review.otherHeading', { n: number })}</legend>
       <div className={fields.field}>
         <label htmlFor={kindId}>{t('invoices.kindLabel')}</label>
+        {kindAi && <AiTag id={kindId} />}
         <select
           id={kindId}
-          aria-describedby={other.suggested ? `${kindId}-hint` : undefined}
+          data-ai={kindAi ? 'true' : undefined}
+          aria-describedby={
+            [other.suggested ? `${kindId}-hint` : '', kindAi ? aiHintId(kindId) : '']
+              .filter(Boolean)
+              .join(' ') || undefined
+          }
           value={other.kind}
           onChange={(event) => onChange('kind', event.target.value as OtherKind)}
         >
@@ -75,6 +89,7 @@ export default function ReviewOther({
             onTextLeave()
           }}
           errorCode={errorOf(ref('text'))}
+          ai={aiOf(ref('text')) && other.text !== ''}
         />
         <InvoiceField
           id={domId(ref('total'))}
@@ -83,6 +98,7 @@ export default function ReviewOther({
           onChange={(value) => onChange('total', value)}
           onBlur={() => onLeave(ref('total'))}
           errorCode={errorOf(ref('total'))}
+          ai={aiOf(ref('total')) && other.total !== ''}
           hint={t('invoices.signedHint')}
           inputMode="decimal"
         />
@@ -90,9 +106,11 @@ export default function ReviewOther({
       {canAttach && (
         <div className={fields.field}>
           <label htmlFor={attachId}>{t('invoices.review.appliesLabel')}</label>
+          {attachAi && <AiTag id={attachId} />}
           <select
             id={attachId}
-            aria-describedby={`${attachId}-hint${attachError ? ` ${attachId}-error` : ''}`}
+            data-ai={attachAi ? 'true' : undefined}
+            aria-describedby={`${attachId}-hint${attachError ? ` ${attachId}-error` : ''}${attachAi ? ` ${aiHintId(attachId)}` : ''}`}
             aria-invalid={attachError ? true : undefined}
             value={other.attachesTo}
             onChange={(event) => onChange('attachesTo', event.target.value)}
@@ -117,6 +135,15 @@ export default function ReviewOther({
         </div>
       )}
       <div className={styles.actions}>
+        {rowHasAi && (
+          <button
+            type="button"
+            onClick={onChecked}
+            aria-label={t('invoices.review.ai.checkedOther', { n: number })}
+          >
+            {t('invoices.review.ai.checked')}
+          </button>
+        )}
         <button
           type="button"
           onClick={onRemove}

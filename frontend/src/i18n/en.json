@@ -294,6 +294,20 @@
         "otherText": "other line {{n}}: write a text.",
         "otherTotal": "other line {{n}}: fill in the amount.",
         "mismatch": "the totals do not match. Tick the box if you want to save anyway."
+      },
+      "ai": {
+        "tag": "AI",
+        "hint": "Read by AI, please check",
+        "checked": "I have checked",
+        "checkedRow": "I have checked line {{n}}",
+        "checkedOther": "I have checked other line {{n}}",
+        "allOk": "Everything looks right",
+        "explain": "Boxes with a yellow background and the word AI were read by AI. Check them against the invoice."
+      },
+      "leave": {
+        "ask": "You have not saved the invoice. Leave anyway?",
+        "stay": "Stay",
+        "go": "Leave anyway"
       }
     }
   },

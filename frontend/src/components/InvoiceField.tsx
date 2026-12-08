@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import AiTag, { aiHintId } from './AiTag'
 import styles from './fields.module.css'
 
 type Props = {
@@ -12,6 +13,7 @@ type Props = {
   inputMode?: 'decimal' | 'numeric' | 'text'
   type?: 'text' | 'date'
   max?: string
+  ai?: boolean // read by the AI and not yet checked by the person
   list?: string // the id of a <datalist> with suggestions for this box
 }
 
@@ -28,19 +30,26 @@ export default function InvoiceField({
   type = 'text',
   max,
   list,
+  ai,
 }: Props) {
   const { t } = useTranslation()
-  const describedBy = [errorCode ? `${id}-error` : '', hint ? `${id}-hint` : '']
+  const describedBy = [
+    errorCode ? `${id}-error` : '',
+    hint ? `${id}-hint` : '',
+    ai ? aiHintId(id) : '',
+  ]
     .filter(Boolean)
     .join(' ')
   return (
     <div className={styles.field}>
       <label htmlFor={id}>{label}</label>
+      {ai && <AiTag id={id} />}
       <input
         id={id}
         type={type}
         max={max}
         list={list}
+        data-ai={ai ? 'true' : undefined}
         inputMode={type === 'text' ? inputMode : undefined}
         autoComplete="off"
         aria-invalid={errorCode ? true : undefined}

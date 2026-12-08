@@ -111,3 +111,17 @@
   flex-direction: column;
   gap: var(--space-3);
 }
+
+/* The "leave without saving?" question: a box on top of the page. */
+.dialog {
+  position: fixed;
+  inset: auto var(--space-3) var(--space-3) var(--space-3);
+  max-width: 28rem;
+  margin: 0 auto;
+  background: var(--bg, #fff);
+  border: 2px solid var(--border);
+  border-radius: 6px;
+  padding: var(--space-3);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+  z-index: 10;
+}

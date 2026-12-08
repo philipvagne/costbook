@@ -294,6 +294,20 @@
         "otherText": "övrig rad {{n}}: skriv en text.",
         "otherTotal": "övrig rad {{n}}: fyll i beloppet.",
         "mismatch": "summorna stämmer inte. Kryssa i rutan om du vill spara ändå."
+      },
+      "ai": {
+        "tag": "AI",
+        "hint": "Läst av AI, kontrollera",
+        "checked": "Jag har kollat",
+        "checkedRow": "Jag har kollat rad {{n}}",
+        "checkedOther": "Jag har kollat övrig rad {{n}}",
+        "allOk": "Allt ser rätt ut",
+        "explain": "Rutor med gul bakgrund och ordet AI är lästa av AI. Kontrollera dem mot fakturan."
+      },
+      "leave": {
+        "ask": "Du har inte sparat fakturan. Lämna ändå?",
+        "stay": "Stanna kvar",
+        "go": "Lämna ändå"
       }
     }
   },
