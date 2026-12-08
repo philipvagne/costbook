@@ -387,6 +387,33 @@ describe('typing in an invoice', () => {
     })
   })
 
+  it('maps a problem on the second extra pant line to the right line, skipping lines without pant', async () => {
+    serve({
+      [`POST ${BASE}/check`]: () =>
+        json(
+          {
+            detail: {
+              code: 'invalid_invoice',
+              // 3 typed lines; extra pant lines are 4 (for line 1) and 5 (for line 3)
+              problems: [{ line: 5, field: 'line_total', code: 'invalid_price' }],
+            },
+          },
+          422,
+        ),
+    })
+    renderApp('/v/v1/invoices/new')
+    await fillOneLine()
+    click('Lägg till rad')
+    click('Lägg till rad')
+    const pantBoxes = () => screen.getAllByLabelText('Pant för raden (kr)')
+    fireEvent.change(pantBoxes()[0], { target: { value: '96' } })
+    fireEvent.change(pantBoxes()[2], { target: { value: 'abc' } })
+    click('Kontrollera')
+    await waitFor(() => expect(pantBoxes()[2]).toHaveAttribute('aria-invalid', 'true'))
+    expect(pantBoxes()[0]).not.toHaveAttribute('aria-invalid')
+    expect(pantBoxes()[1]).not.toHaveAttribute('aria-invalid')
+  })
+
   it('sends no pant line when the pant box is empty, and only ingredient lines have the box', async () => {
     const requests = serve({ [`POST ${BASE}/check`]: () => json(CHECKED) })
     renderApp('/v/v1/invoices/new')

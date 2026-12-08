@@ -288,3 +288,5 @@ Art.nr  Benämning                   Antal Enh  À-pris  Moms  Summa
 - A `pant` line may point at an earlier `ingredient` line of the same invoice (the same pointer a discount uses). An unattached pant line stays valid.
 - An attached pant **never** changes the ingredient's price: it stays on the invoice and in the totals (lines sum 1 152 in the example, price per litre still 33,33, one price). It is stored linked so M4 can offer "count pant in the cost" later (decision 0014).
 - In the manual form the attached pant lines are added **after** the typed lines (so the numbers of the typed lines do not move); the invoice page shows each pant under its product. The order on paper is not kept for these.
+- The request field `discount_for_line` became `attaches_to_line` (and the code `discount_target_invalid` became `attach_target_invalid`) because it now serves pant too. This breaks the API, which is fine because the only client is our own front end, changed in step.
+- The 200-line limit counts the extra pant lines the form adds, so a form with very many pant boxes could hit "too many lines" without a line to blame. Not worth code; it needs well over 100 typed lines.
