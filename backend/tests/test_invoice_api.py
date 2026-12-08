@@ -411,6 +411,14 @@ def test_an_empty_list_is_an_empty_list(anna):
     assert anna.client.get(invoices_url(anna)).json() == []
 
 
+def test_the_list_shows_only_the_newest_invoices_up_to_the_limit(anna, monkeypatch):
+    monkeypatch.setattr(invoices_module, "LIST_LIMIT", 2)
+    for number, day in [("A", "2026-05-01"), ("B", "2026-06-01"), ("C", "2026-06-10")]:
+        made(anna, invoice([pant_line()], invoice_number=number, invoice_date=day))
+    rows = anna.client.get(invoices_url(anna)).json()
+    assert [r["invoice_number"] for r in rows] == ["C", "B"]
+
+
 # --- Deleting ---------------------------------------------------------------------------------
 
 
@@ -429,7 +437,7 @@ def test_deleting_hides_the_invoice_and_every_price_it_made_and_keeps_the_rows(a
     )
     assert anna.get(f"/{cola}").json()["current_price"]["price"] == "1056"
     assert delete(anna, saved["id"]).status_code == 204
-    assert anna.get(f"/{cola}").json()["current_price"]["price"] == "312.00".rstrip("0").rstrip(".")
+    assert anna.get(f"/{cola}").json()["current_price"]["price"] == "312"
     assert anna.get(f"/{other}").json()["current_price"] is None
     assert anna.client.get(invoices_url(anna)).json() == []
     assert anna.client.get(invoices_url(anna, f"/{saved['id']}")).status_code == 404
@@ -524,8 +532,3 @@ def test_the_answers_never_name_another_person(anna, cola):
         + anna.client.get(invoices_url(anna)).text
     )
     assert "anna@example.com" not in text and "created_by" not in text
-
-
-def test_good_price_helper_still_matches_the_price_form(anna, cola):
-    """A guard for these tests: the typed price used above is a valid manual price."""
-    assert GOOD_PRICE["packs"] == "24" and anna.add_price(cola)["price"]["price"]

@@ -245,6 +245,7 @@ I stop at the end of every step for your review, run `./scripts/check-all.sh` an
 5. M7: the real extractor stays off in production until caps per user, venues per person and a global daily spend cap exist; `EXTRACTOR=anthropic` is for the owner's machine only (in `PROJECT_PLAN.md`).
 6. The review page warns before leaving with unsaved changes, with no browser storage of contents (section 6).
 7. M3.1 is split into M3.1a (tables, guard) and M3.1b (routes), each with hand checks (section 10).
+8. M3.1b decisions: `discount_for_line` in a draft is the 1-based line number of an earlier ingredient line (drafts have no ids yet). A "mismatch" (needs the person's tick to confirm) means the lines sum differs from the total ex moms, or total ex moms + moms + rounding differs from the total to pay when that is known. A difference between the moms on the invoice and moms worked out from the line rates is only a warning (`moms_differs`), because suppliers round moms differently. `check` answers 422 with all problems at once. The invoice list shows the newest 200.
 
 ## 13. Risks
 
