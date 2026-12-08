@@ -60,3 +60,29 @@ def test_words_ignore_case_punctuation_and_unicode_form():
     assert words_of("+ PANT, 24x33cl!") == ("pant", "24x33cl")
     assert match_kind("Réturpant") is None  # a different word, not a typo guess
     assert match_kind("öresavrundning") == "other"  # decomposed ö is the same as ö
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Ljus Lager 24x33cl inkl. pant",
+        "Ljus Lager 24x33cl INKL PANT",
+        "Läsk inklusive pant",
+        "Öl exkl. pant",
+        "Öl exklusive pant",
+        "Öl utan pant",
+        "Varutransport inkl. frakt",
+        "Vara utan fraktavgift",
+        "Burk inkl. emballage",
+    ],
+)
+def test_a_word_right_after_inkl_exkl_or_utan_does_not_count(text):
+    assert match_kind(text) is None
+    assert suggest_kind(text) == "other"  # the pure function's own default; the form ignores it
+
+
+def test_only_the_word_right_after_counts_as_negated():
+    assert match_kind("Pant inkl. frakt") == "pant"  # the pant word is not negated
+    assert match_kind("Öl inkl. pant och frakt") == "freight"  # "frakt" is not right after inkl
+    assert match_kind("Öl inkl. pant, pant 1,60") == "pant"  # a second, standing pant word
+    assert match_kind("Inkl. pant") is None

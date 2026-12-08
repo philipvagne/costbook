@@ -35,9 +35,17 @@ def words_of(text: str) -> tuple[str, ...]:
     return tuple(re.findall(r"\w+", folded))
 
 
+# A word list match right after one of these does not count: "24x33cl inkl. pant" is a product
+# whose price includes pant, not a pant line. ("inkl." loses its dot in words_of.)
+NEGATIONS = ("inkl", "inklusive", "exkl", "exklusive", "utan")
+
+
 def _contains(words: tuple[str, ...], phrase: tuple[str, ...]) -> bool:
     size = len(phrase)
-    return any(words[i : i + size] == phrase for i in range(len(words) - size + 1))
+    for i in range(len(words) - size + 1):
+        if words[i : i + size] == phrase and not (i > 0 and words[i - 1] in NEGATIONS):
+            return True
+    return False
 
 
 def match_kind(text: str) -> str | None:
