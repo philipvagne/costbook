@@ -1,0 +1,70 @@
+.notice {
+  max-width: 40rem;
+}
+
+.picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin: 1rem 0;
+}
+
+/* The real file boxes are hidden; these labels look like buttons and work with the keyboard
+   (the box inside takes the focus, and the label shows a ring when it does). */
+.pick {
+  display: inline-block;
+  padding: 0.6rem 1rem;
+  border: 1px solid currentcolor;
+  border-radius: 0.4rem;
+  cursor: pointer;
+}
+
+.pick:focus-within {
+  outline: 3px solid #1a56c4;
+  outline-offset: 2px;
+}
+
+.pickOff {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.pick input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.sideBySide {
+  display: grid;
+  gap: 1rem;
+}
+
+@media (min-width: 70rem) {
+  .sideBySide {
+    grid-template-columns: minmax(20rem, 2fr) 3fr;
+    align-items: start;
+  }
+
+  .file {
+    position: sticky;
+    top: 1rem;
+  }
+}
+
+.file summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.preview {
+  width: 100%;
+  max-height: 80vh;
+  object-fit: contain;
+  border: 1px solid #888;
+}
+
+iframe.preview {
+  height: 75vh;
+}

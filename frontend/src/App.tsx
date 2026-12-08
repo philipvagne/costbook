@@ -10,6 +10,7 @@ import LoginPage from './pages/LoginPage'
 import MatchesPage from './pages/MatchesPage'
 import SettingsPage from './pages/SettingsPage'
 import NewInvoicePage from './pages/NewInvoicePage'
+import UploadInvoicePage from './pages/UploadInvoicePage'
 import NotFoundPage from './pages/NotFoundPage'
 import StartPage from './pages/StartPage'
 import VenuePage from './pages/VenuePage'
@@ -35,6 +36,7 @@ function App() {
           <Route path="/v/:venueId/invoices" element={<InvoicesPage />} />
           <Route path="/v/:venueId/invoices/matches" element={<MatchesPage />} />
           <Route path="/v/:venueId/invoices/new" element={<NewInvoicePage />} />
+          <Route path="/v/:venueId/invoices/upload" element={<UploadInvoicePage />} />
           <Route path="/v/:venueId/invoices/:invoiceId" element={<InvoicePage />} />
         </Route>
         <Route path="*" element={<NotFoundPage />} />

@@ -86,7 +86,12 @@
     "fill_in": "Fill in this box.",
     "auto_add_off": "Adding ingredients automatically is turned off. Choose an ingredient or turn it on under Settings.",
     "too_many_new_ingredients": "The invoice would create more than 30 new ingredients. Choose an existing ingredient on some lines and try again.",
-    "not_allowed": "You are not allowed to do that."
+    "not_allowed": "You are not allowed to do that.",
+    "file_too_big": "The file is too big. A picture can be at most 5 MB and a PDF at most 10 MB.",
+    "unsupported_file": "This file cannot be read in. Use a PDF, JPEG or PNG.",
+    "daily_limit": "You have read in 20 invoices in the last 24 hours. Try again later or type the invoice in by hand.",
+    "extractor_failed": "Reading invoices is not working right now. Try again in a moment or type the invoice in by hand.",
+    "batch_used": "This invoice you read in is already saved."
   },
   "welcome": {
     "title": "Welcome! What is your place called?",
@@ -292,7 +297,8 @@
         "total": "line {{n}}: fill in the amount.",
         "otherText": "other line {{n}}: write a text.",
         "otherTotal": "other line {{n}}: fill in the amount.",
-        "mismatch": "the totals do not match. Tick the box if you want to save anyway."
+        "mismatch": "the totals do not match. Tick the box if you want to save anyway.",
+        "unit": "line {{n}}: choose a unit."
       },
       "ai": {
         "tag": "AI",
@@ -317,9 +323,36 @@
       "autoNote": "Will be created when you save: \"{{name}}\"",
       "willCreateTitle": "This will be created when you save",
       "willCreateLine": "{{name}} ({{kind}}), line {{lines}}",
-      "tooMany": "The invoice would create more than 30 new ingredients. Choose an existing ingredient on some lines."
+      "tooMany": "The invoice would create more than 30 new ingredients. Choose an existing ingredient on some lines.",
+      "notes": {
+        "pack_text_differs": "The text on the line and the numbers do not quite agree. Check the count and the size.",
+        "line_total_differs": "The amount is not the count times the unit price. Check the amount."
+      },
+      "pickUnit": "Choose a unit"
     },
-    "newTag": "new"
+    "newTag": "new",
+    "upload": {
+      "link": "Read in an invoice (photo or PDF)",
+      "title": "Read in an invoice",
+      "back": "Back to the invoices",
+      "intro": "Take a photo or choose a file (PDF, JPEG or PNG). You get a draft to correct before anything is saved.",
+      "privacy": "We do not keep the file or the picture. What is read from it (texts and numbers) is saved, so that you can correct it before you confirm.",
+      "understand": "I understand",
+      "tickFirst": "Tick the box above first.",
+      "takePhoto": "Take a photo",
+      "chooseFile": "Choose a file",
+      "reading": "Reading the invoice… this can take a moment.",
+      "anotherFile": "Choose another file",
+      "manual": "Type the invoice in by hand instead",
+      "creditNote": "This looks like a credit note. Credit notes cannot be read in yet, so there is nothing to confirm. Type it in by hand if you need to.",
+      "other": "This does not look like a supplier invoice, so there is nothing to confirm.",
+      "unreadable": "We could not read the file. Try a clearer photo or a PDF, or type the invoice in by hand.",
+      "draftTitle": "Check the invoice",
+      "draftIntro": "This is what was read. Correct anything wrong and save when it is right. Nothing is saved yet.",
+      "showFile": "Show your file",
+      "fileTitle": "Your file (only shown here in the browser)",
+      "fileAlt": "Your file"
+    }
   },
   "matches": {
     "title": "What the app has learned",

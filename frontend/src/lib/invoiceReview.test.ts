@@ -171,6 +171,7 @@ describe('what stops Save', () => {
     expect(codes(rows([item(1, { ingredientText: '' })]))).toEqual([['ingredient', 1]])
     expect(codes(rows([item(1, { ingredientText: 'Läsks' })]))).toEqual([['ingredient', 1]])
     expect(codes(rows([item(1, { size: '' })]))).toEqual([['size', 1]])
+    expect(codes(rows([item(1, { unit: '' })]))).toEqual([['unit', 1]]) // an upload may leave it
     expect(codes(rows([], [other(1, { text: '' })]))).toEqual([['otherText', 1]])
     expect(codes(rows([], [other(1, { total: '' })]))).toEqual([['otherTotal', 1]])
   })

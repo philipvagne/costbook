@@ -278,7 +278,15 @@ export function locate(problem: Problem, rows: Rows): FieldRef | null {
 
 export type Blocker = {
   code:
-    'supplier' | 'noLines' | 'ingredient' | 'packs' | 'size' | 'total' | 'otherText' | 'otherTotal'
+    | 'supplier'
+    | 'noLines'
+    | 'ingredient'
+    | 'packs'
+    | 'size'
+    | 'unit'
+    | 'total'
+    | 'otherText'
+    | 'otherTotal'
   ref: FieldRef
   n: number // the row number to name in the sentence (0 for the header)
 }
@@ -309,6 +317,7 @@ export function blockers(
     }
     if (item.packs.trim() === '') found.push({ code: 'packs', ref: at('packs'), n })
     if (item.size.trim() === '') found.push({ code: 'size', ref: at('size'), n })
+    if (item.unit.trim() === '') found.push({ code: 'unit', ref: at('unit'), n })
     if (item.total.trim() === '') found.push({ code: 'total', ref: at('total'), n })
   })
   others.forEach((other, index) => {

@@ -86,7 +86,12 @@
     "fill_in": "Fyll i den här rutan.",
     "auto_add_off": "Automatisk tillägg av ingredienser är avstängt. Välj en ingrediens eller slå på det under Inställningar.",
     "too_many_new_ingredients": "Fakturan skulle skapa fler än 30 nya ingredienser. Välj en befintlig ingrediens på några rader och försök igen.",
-    "not_allowed": "Du har inte behörighet att göra det här."
+    "not_allowed": "Du har inte behörighet att göra det här.",
+    "file_too_big": "Filen är för stor. En bild får vara högst 5 MB och en PDF högst 10 MB.",
+    "unsupported_file": "Den här filen kan inte läsas in. Använd en PDF, JPEG eller PNG.",
+    "daily_limit": "Du har läst in 20 fakturor de senaste 24 timmarna. Försök igen senare eller skriv in fakturan för hand.",
+    "extractor_failed": "Avläsningen fungerar inte just nu. Försök igen om en stund eller skriv in fakturan för hand.",
+    "batch_used": "Den här inlästa fakturan är redan sparad."
   },
   "welcome": {
     "title": "Välkommen! Vad heter ditt ställe?",
@@ -292,7 +297,8 @@
         "total": "rad {{n}}: fyll i beloppet.",
         "otherText": "övrig rad {{n}}: skriv en text.",
         "otherTotal": "övrig rad {{n}}: fyll i beloppet.",
-        "mismatch": "summorna stämmer inte. Kryssa i rutan om du vill spara ändå."
+        "mismatch": "summorna stämmer inte. Kryssa i rutan om du vill spara ändå.",
+        "unit": "rad {{n}}: välj enhet."
       },
       "ai": {
         "tag": "AI",
@@ -317,9 +323,36 @@
       "autoNote": "Skapas när du sparar: \"{{name}}\"",
       "willCreateTitle": "Det här skapas när du sparar",
       "willCreateLine": "{{name}} ({{kind}}), rad {{lines}}",
-      "tooMany": "Fakturan skulle skapa fler än 30 nya ingredienser. Välj en befintlig ingrediens på några rader."
+      "tooMany": "Fakturan skulle skapa fler än 30 nya ingredienser. Välj en befintlig ingrediens på några rader.",
+      "notes": {
+        "pack_text_differs": "Texten på raden och siffrorna stämmer inte helt med varandra. Kontrollera antal och storlek.",
+        "line_total_differs": "Beloppet är inte antal gånger styckpris. Kontrollera beloppet."
+      },
+      "pickUnit": "Välj enhet"
     },
-    "newTag": "ny"
+    "newTag": "ny",
+    "upload": {
+      "link": "Läs in en faktura (foto eller PDF)",
+      "title": "Läs in en faktura",
+      "back": "Till fakturorna",
+      "intro": "Ta ett foto eller välj en fil (PDF, JPEG eller PNG). Du får ett utkast som du rättar innan något sparas.",
+      "privacy": "Vi sparar inte filen eller bilden. Det som läses av (texter och siffror) sparas, så att du kan rätta det innan du bekräftar.",
+      "understand": "Jag förstår",
+      "tickFirst": "Kryssa i rutan ovan först.",
+      "takePhoto": "Ta ett foto",
+      "chooseFile": "Välj en fil",
+      "reading": "Läser av fakturan… det kan ta en stund.",
+      "anotherFile": "Välj en annan fil",
+      "manual": "Skriv in fakturan för hand i stället",
+      "creditNote": "Det här ser ut som en kreditnota. Kreditnotor kan inte läsas in än, så det finns inget att bekräfta. Skriv in den för hand om du behöver.",
+      "other": "Det här ser inte ut som en leverantörsfaktura, så det finns inget att bekräfta.",
+      "unreadable": "Vi kunde inte läsa filen. Försök med ett tydligare foto eller en PDF, eller skriv in fakturan för hand.",
+      "draftTitle": "Kontrollera fakturan",
+      "draftIntro": "Det här lästes av. Rätta det som är fel och spara när det stämmer. Inget är sparat än.",
+      "showFile": "Visa din fil",
+      "fileTitle": "Din fil (visas bara här i webbläsaren)",
+      "fileAlt": "Din fil"
+    }
   },
   "matches": {
     "title": "Det appen har lärt sig",

@@ -56,6 +56,11 @@ const INVOICE_ERROR_CODES = [
   'auto_add_off',
   'too_many_new_ingredients',
   'not_allowed',
+  'file_too_big', // M3.5: the upload
+  'unsupported_file',
+  'daily_limit',
+  'extractor_failed',
+  'batch_used',
   'pick_ingredient', // not from the API: said by the review screen itself
   'fill_in',
 ]

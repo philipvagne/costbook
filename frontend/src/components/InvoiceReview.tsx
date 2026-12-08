@@ -31,6 +31,7 @@ import { unitAfterKindChange, type Family } from '../lib/units'
 import { useGuardedSend } from '../lib/useGuardedSend'
 import CheckResult from './CheckResult'
 import ErrorMessage from './ErrorMessage'
+import fields from './fields.module.css'
 import NewIngredientInline from './NewIngredientInline'
 import styles from './InvoiceReview.module.css'
 import ReviewHeader from './ReviewHeader'
@@ -46,10 +47,12 @@ export type InitialDraft = {
   items: ItemValues[]
   others: OtherValues[]
   marks: string[] // mark ids (see markId): "h:supplier", "i:1:packs", "o:3:total" ...
+  notes?: Record<number, string[]> // per item key: things the reading itself noticed (codes)
 }
 
 type Props = {
   initial?: InitialDraft
+  importBatchId?: string // the upload this draft came from: sent along when the invoice is saved
   venueId: string
   check: ReturnType<typeof useCheckInvoice> // the page owns the requests; this screen fills in
   save: ReturnType<typeof useSaveInvoice>
@@ -70,6 +73,7 @@ type Checked = { draft: string; answer?: CheckAnswer; error?: unknown }
 // press; every number shown comes from the API, nothing is added up here.
 export default function InvoiceReview({
   initial,
+  importBatchId,
   venueId,
   check,
   save,
@@ -98,11 +102,20 @@ export default function InvoiceReview({
   // not match to an ingredient) counts as left from the start, so it is framed red at once.
   const [visited, setVisited] = useState<Set<string>>(() =>
     initial
-      ? new Set(
-          blockers(initial.header, initial, ingredients, autoAdd)
+      ? new Set([
+          ...blockers(initial.header, initial, ingredients, autoAdd)
             .filter((stop) => stop.code !== 'noLines')
             .map((stop) => markId(stop.ref)),
-        )
+          // A name the AI suggested for a NEW ingredient is shown at once (quick-add, or the
+          // note "made when you save"), not only after the person has been in the box.
+          ...initial.items
+            .filter(
+              (item) =>
+                item.ingredientText.trim() !== '' &&
+                !ingredientNamed(item.ingredientText, ingredients),
+            )
+            .map((item) => `i:${item.key}:ingredient`),
+        ])
       : new Set(),
   )
   const [marks, setMarks] = useState<Set<string>>(() => new Set(initial?.marks)) // AI values not yet checked
@@ -354,7 +367,12 @@ export default function InvoiceReview({
     setTriedSave(true)
     if (stops.length > 0 || tickMissing) return
     void send(
-      () => save.mutateAsync({ ...draft, acknowledge_mismatch: acknowledged }),
+      () =>
+        save.mutateAsync({
+          ...draft,
+          acknowledge_mismatch: acknowledged,
+          ...(importBatchId ? { import_batch_id: importBatchId } : {}),
+        }),
       (result) => {
         savedNow.current = true // the invoice is safe now: leaving needs no question
         setSaved(true)
@@ -467,7 +485,16 @@ export default function InvoiceReview({
             ingredients={activeIngredients}
             units={units}
             listId={listId}
-            belowIngredient={quickAdd(item)}
+            belowIngredient={
+              <>
+                {quickAdd(item)}
+                {(initial?.notes?.[item.key] ?? []).map((code) => (
+                  <p key={code} role="note" className={fields.hint}>
+                    {t(`invoices.review.notes.${code}`)}
+                  </p>
+                ))}
+              </>
+            }
             errorOf={errorOf}
             aiOf={aiOf}
             onChecked={() => unmarkRow(`i:${item.key}:`)}

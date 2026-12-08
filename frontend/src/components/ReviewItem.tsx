@@ -105,6 +105,7 @@ export default function ReviewItem({
             value={item.unit}
             onChange={(event) => onChange('unit', event.target.value)}
           >
+            {item.unit === '' && <option value="">{t('invoices.review.pickUnit')}</option>}
             {chosen
               ? unitOptions.map((unit) => (
                   <option key={unit} value={unit}>
