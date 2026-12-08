@@ -26,6 +26,8 @@ export default function AddPriceForm({ add, family, units, today, locked }: Prop
   const empty = { price: '', packs: '', size: '', unit: DEFAULT_UNIT[family] }
   const [values, setValues] = useState<PriceValues>({ ...empty, date: today })
   const [saved, setSaved] = useState('')
+  // An archived ingredient takes no prices, so an old "Saved" line must not stay next to the locked form.
+  if (locked && saved) setSaved('')
   const { busy, send } = useGuardedSend()
 
   const code = add.error instanceof ApiError ? add.error.code : null

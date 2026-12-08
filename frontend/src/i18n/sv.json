@@ -123,6 +123,7 @@
     "backToList": "Tillbaka till ingredienser",
     "currentTag": "Gäller nu",
     "archivedTag": "Arkiverad",
+    "archivedBadge": "(Arkiverad)",
     "nowLabel": "Pris just nu",
     "historyTitle": "Prishistorik (utan moms)",
     "noHistory": "Inga priser än. Lägg till det första här ovanför.",

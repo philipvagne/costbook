@@ -123,6 +123,7 @@
     "backToList": "Back to ingredients",
     "currentTag": "Current",
     "archivedTag": "Archived",
+    "archivedBadge": "(Archived)",
     "nowLabel": "Price now",
     "historyTitle": "Price history (excl. VAT)",
     "noHistory": "No prices yet. Add the first one above.",

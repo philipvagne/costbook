@@ -100,7 +100,7 @@ export default function IngredientHeader({ ingredient, change }: Props) {
     <div>
       <h2>
         {ingredient.name}
-        {ingredient.archived && <span> ({t('ingredients.archivedTag')})</span>}
+        {ingredient.archived && <span> {t('ingredients.archivedBadge')}</span>}
       </h2>
       <p>{t(`ingredients.kind.${ingredient.unit_family}`)}</p>
 
