@@ -182,7 +182,12 @@ def test_the_list_shows_what_was_learned_newest_first(anna, cola):
     confirm(anna, invoice([pant_line(text="Pant B")], invoice_number="2"))
     rows = anna.client.get(memory_url(anna)).json()
     assert [(r["text"], r["kind"]) for r in rows] == [("pant b", "pant"), ("läsk a", "ingredient")]
-    assert rows[1]["ingredient"] == {"id": cola, "name": "Läsk", "archived": False}
+    assert rows[1]["ingredient"] == {
+        "id": cola,
+        "name": "Läsk",
+        "archived": False,
+        "created_here": False,
+    }
     assert rows[0]["ingredient"] is None
 
 

@@ -443,6 +443,8 @@ export interface components {
             total_given: boolean;
             /** Warnings */
             warnings: components["schemas"]["WarningOut"][];
+            /** Will Create */
+            will_create: components["schemas"]["NewIngredientOut"][];
         };
         /** DisplayPriceOut */
         DisplayPriceOut: {
@@ -507,6 +509,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Made From Invoice Id */
+            made_from_invoice_id?: string | null;
             /** Name */
             name: string;
             /** Prices */
@@ -544,6 +548,11 @@ export interface components {
         IngredientRefOut: {
             /** Archived */
             archived: boolean;
+            /**
+             * Created Here
+             * @default false
+             */
+            created_here: boolean;
             /**
              * Id
              * Format: uuid
@@ -703,6 +712,8 @@ export interface components {
             line_total: string;
             /** Moms Rate */
             moms_rate?: string | null;
+            /** New Ingredient Name */
+            new_ingredient_name?: string | null;
             /** Pack Size */
             pack_size?: string | null;
             /** Pack Unit */
@@ -778,6 +789,15 @@ export interface components {
             user: components["schemas"]["UserOut"];
             /** Venues */
             venues: components["schemas"]["VenueOut"][];
+        };
+        /** NewIngredientOut */
+        NewIngredientOut: {
+            /** Lines */
+            lines: number[];
+            /** Name */
+            name: string;
+            /** Unit Family */
+            unit_family: string;
         };
         /** PriceAddedOut */
         PriceAddedOut: {

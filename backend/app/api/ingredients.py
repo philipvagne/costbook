@@ -21,7 +21,7 @@ from sqlalchemy.exc import IntegrityError
 from app.api.errors import ErrorResponse, error
 from app.api.venue_gate import venue_scope
 from app.clock import get_today
-from app.models import PRICE_SOURCE_MANUAL, Ingredient, IngredientPrice
+from app.models import PRICE_SOURCE_MANUAL, Ingredient, IngredientPrice, Invoice
 from app.names import MAX_NAME_LENGTH, clean_name
 from app.tenancy import VenueScope
 from app.units import (
@@ -114,6 +114,8 @@ class IngredientOut(BaseModel):
 
 class IngredientDetailOut(IngredientOut):
     prices: list[PriceOut]  # the live prices, newest first
+    # The saved invoice that made this ingredient (automatic add), if it still exists.
+    made_from_invoice_id: uuid.UUID | None = None
 
 
 class PriceAddedOut(BaseModel):
@@ -353,9 +355,15 @@ def get_ingredient(
             desc(IngredientPrice.id),
         )
     )
+    origin = (
+        scope.get(Invoice, ingredient.created_via_invoice_id)
+        if ingredient.created_via_invoice_id
+        else None
+    )
     return IngredientDetailOut(
         **ingredient_out(ingredient, history[0] if history else None).model_dump(),
         prices=[price_out(row, ingredient.unit_family) for row in history],
+        made_from_invoice_id=origin.id if origin and origin.deleted_at is None else None,
     )
 
 

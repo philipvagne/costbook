@@ -61,6 +61,12 @@ def committed_venue(test_engine, settings):
         cleanup.commit()
 
 
+def _signed_in(token) -> TestClient:
+    browser = TestClient(app)
+    browser.cookies.set("session", token)
+    return browser
+
+
 def test_the_same_invoice_confirmed_at_once_gives_one_201_and_the_rest_409(
     committed_venue, test_engine
 ):
@@ -211,3 +217,113 @@ def test_undoing_0008_keeps_an_ingredient_an_invoice_made(committed_venue, test_
         assert "Sirap" in names  # the ingredient stayed, only the note of its origin went
     finally:
         command.upgrade(config, "head")
+
+
+# --- M3.4b: the same new ingredient made at the same moment --------------------------------------
+
+
+def _turn_on_auto_add(browser, venue_id, csrf_token):
+    response = browser.put(
+        f"/api/venues/{venue_id}/settings",
+        json={"auto_add_ingredients": True},
+        headers={"X-CSRF-Token": csrf_token},
+    )
+    assert response.status_code == 200, response.text
+
+
+def _new_ingredient_line(name="Sirap"):
+    line = ingredient_line(None, text="Sirap 1l", pack_unit="l", packs="6", pack_size="1")
+    line.pop("ingredient_id")
+    return {**line, "new_ingredient_name": name}
+
+
+def test_two_invoices_making_the_same_new_ingredient_at_once_share_one(
+    committed_venue, test_engine
+):
+    venue_id, _, token, csrf_token = committed_venue
+    _turn_on_auto_add(_signed_in(token), venue_id, csrf_token)
+    barrier = threading.Barrier(2, timeout=10)
+    answers: list[tuple[int, dict]] = [(0, {})] * 2
+
+    def worker(index: int) -> None:
+        browser = _signed_in(token)
+        body = invoice([_new_ingredient_line()], invoice_number=f"RACE-{index}")
+        barrier.wait()
+        response = browser.post(
+            f"/api/venues/{venue_id}/invoices", json=body, headers={"X-CSRF-Token": csrf_token}
+        )
+        answers[index] = (response.status_code, response.json())
+
+    threads = [threading.Thread(target=worker, args=(i,), daemon=True) for i in range(2)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=30)
+
+    assert [status for status, _ in answers] == [201, 201], answers  # never a 500
+    ids = {body["lines"][0]["ingredient"]["id"] for _, body in answers}
+    assert len(ids) == 1  # both lines use the one ingredient
+    with Session(test_engine) as db:
+        names = db.scalars(select(Ingredient.name).where(Ingredient.name == "Sirap")).all()
+    assert names == ["Sirap"]  # one, not two
+    created_here = [body["lines"][0]["ingredient"]["created_here"] for _, body in answers]
+    assert sorted(created_here) == [False, True]  # only the invoice that won made it
+
+
+def test_a_same_name_rival_committed_just_before_the_insert_is_linked(
+    committed_venue, test_engine, monkeypatch
+):
+    from app.api import invoices as invoices_module
+
+    venue_id, _, token, csrf_token = committed_venue
+    browser = _signed_in(token)
+    _turn_on_auto_add(browser, venue_id, csrf_token)
+    original = invoices_module.make_new_ingredients
+
+    def late_rival(scope, checked, invoice_row):
+        with Session(test_engine) as other:  # the rival commits after our check, before our insert
+            other.add(Ingredient(venue_id=venue_id, name="Sirap", unit_family="volume"))
+            other.commit()
+        return original(scope, checked, invoice_row)
+
+    monkeypatch.setattr(invoices_module, "make_new_ingredients", late_rival)
+    saved = browser.post(
+        f"/api/venues/{venue_id}/invoices",
+        json=invoice([_new_ingredient_line()]),
+        headers={"X-CSRF-Token": csrf_token},
+    )
+    assert saved.status_code == 201, saved.text  # the transaction was not poisoned
+    assert saved.json()["lines"][0]["ingredient"]["created_here"] is False
+    with Session(test_engine) as db:
+        assert db.scalars(select(Ingredient.name).where(Ingredient.name == "Sirap")).all() == [
+            "Sirap"
+        ]
+        assert db.scalar(select(func.count()).select_from(Invoice)) == 1
+
+
+def test_a_rival_of_another_family_refuses_the_whole_save(
+    committed_venue, test_engine, monkeypatch
+):
+    from app.api import invoices as invoices_module
+
+    venue_id, _, token, csrf_token = committed_venue
+    browser = _signed_in(token)
+    _turn_on_auto_add(browser, venue_id, csrf_token)
+    original = invoices_module.make_new_ingredients
+
+    def late_rival(scope, checked, invoice_row):
+        with Session(test_engine) as other:
+            other.add(Ingredient(venue_id=venue_id, name="Sirap", unit_family="weight"))
+            other.commit()
+        return original(scope, checked, invoice_row)
+
+    monkeypatch.setattr(invoices_module, "make_new_ingredients", late_rival)
+    refused = browser.post(
+        f"/api/venues/{venue_id}/invoices",
+        json=invoice([_new_ingredient_line()]),
+        headers={"X-CSRF-Token": csrf_token},
+    )
+    assert refused.status_code == 409
+    assert refused.json()["detail"]["code"] == "duplicate_ingredient_name"
+    with Session(test_engine) as db:
+        assert db.scalar(select(func.count()).select_from(Invoice)) == 0  # nothing kept

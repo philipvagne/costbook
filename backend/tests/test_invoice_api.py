@@ -419,7 +419,12 @@ def test_the_invoice_page_shows_lines_ingredient_and_price(anna, cola):
     saved = made(anna, invoice([ingredient_line(cola), discount_line(1, line_total="-10")], "1046"))
     page = anna.client.get(invoices_url(anna, f"/{saved['id']}")).json()
     first, second = page["lines"]
-    assert first["ingredient"] == {"id": cola, "name": "Läsk", "archived": False}
+    assert first["ingredient"] == {
+        "id": cola,
+        "name": "Läsk",
+        "archived": False,
+        "created_here": False,
+    }
     assert (first["packs"], first["pack_size"], first["pack_unit"]) == ("96", "33", "cl")
     assert first["price"]["removed"] is False
     assert first["price"]["price_paid"] == "1046"  # net: 1056 - 10

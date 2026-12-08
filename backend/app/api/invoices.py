@@ -22,6 +22,7 @@ from sqlalchemy.exc import IntegrityError
 from app import match_memory
 from app.api.errors import ErrorResponse, error
 from app.api.ingredients import (
+    NAME_TAKEN_CONSTRAINT,
     Body,
     DisplayPriceOut,
     check_date,
@@ -51,7 +52,7 @@ from app.models import (
     Invoice,
     InvoiceLine,
 )
-from app.names import clean_name, name_key
+from app.names import MAX_NAME_LENGTH, clean_name, name_key
 from app.tenancy import VenueScope
 from app.units import (
     UNITS,
@@ -70,6 +71,7 @@ DUPLICATE_CONSTRAINT = "uq_invoices_venue_id_supplier_key_number_key"
 MAX_LINES = 200
 ATTACHABLE_KINDS = ("discount", "pant")  # kinds that may point at an ingredient line
 LIST_LIMIT = 200  # the list shows the newest invoices; paging comes when it is needed
+MAX_NEW_INGREDIENTS = 30  # most new ingredients one invoice may make (M3.4b)
 PRICE_JUMP = Decimal("0.30")  # a new cost more than 30 % away from the current one is flagged
 
 
@@ -87,7 +89,12 @@ class LineIn(Body):
     pack_size: str | None = None
     pack_unit: str | None = None
     moms_rate: str | None = None  # as printed ("25"); only used for the total check
-    ingredient_id: str | None = None  # an ingredient line needs one
+    ingredient_id: str | None = None  # an ingredient line needs one ...
+    # ... or, when the venue's setting "add new ingredients automatically" is on, the NAME of an
+    # ingredient to make when the invoice is saved (the family comes from pack_unit). A name that
+    # already belongs to a live ingredient just links to it; one that belongs to an archived
+    # ingredient is refused.
+    new_ingredient_name: str | None = None
     attaches_to_line: int | None = None  # a discount or pant line: the NUMBER (1, 2, ...) of the
     # earlier ingredient line it belongs to
 
@@ -148,17 +155,25 @@ class TotalsOut(BaseModel):
     mismatch: bool  # the person must tick "save it anyway" to confirm
 
 
+class NewIngredientOut(BaseModel):
+    name: str
+    unit_family: str
+    lines: list[int]  # the invoice lines that will use it
+
+
 class CheckOut(TotalsOut):
     total_ex_moms: str  # the total used: as typed, or the lines' sum if none was given
     total_given: bool  # False: nothing was compared with the invoice's own total
     lines: list[LineCheckOut]
     warnings: list[WarningOut]
+    will_create: list[NewIngredientOut]  # what Save will make: the person sees it before Save
 
 
 class IngredientRefOut(BaseModel):
     id: uuid.UUID
     name: str
     archived: bool
+    created_here: bool = False  # this invoice made the ingredient (the "ny" tag)
 
 
 class LinePriceOut(BaseModel):
@@ -237,7 +252,8 @@ class CheckedLine:
     pack_size: Decimal | None = None
     pack_unit: str | None = None
     moms_rate: Decimal | None = None
-    ingredient: Ingredient | None = None
+    ingredient: Ingredient | None = None  # for a NEW one: not saved yet (see AutoAdd)
+    new_ingredient: bool = False  # the ingredient above is one this invoice will make
     attaches_to_line: int | None = None
     discounts: list[Decimal] = field(default_factory=list)  # attached discounts (ingredient)
     net: Decimal | None = None  # ingredient line: total plus attached discounts
@@ -254,6 +270,7 @@ class CheckedInvoice(NamedTuple):
     total_to_pay: Decimal | None
     lines: list[CheckedLine]
     total_given: bool = True  # False: the person left the total out, so it is the lines' sum
+    new_ingredients: tuple[Ingredient, ...] = ()  # to be made at Save (not in the session)
 
 
 def _parse(problems: list[ProblemOut], line: int | None, name: str, code: str, parse, value):
@@ -334,12 +351,75 @@ def _check_amounts(
     return packs, size, line.pack_unit
 
 
+@dataclass
+class AutoAdd:
+    """What `check` knows about "make this ingredient when saving": whether the venue allows it,
+    which names are taken (live or archived), and the new ingredients made so far in THIS check
+    (one per name, so two lines with the same new name share one). They are plain objects, never
+    added to the database session here."""
+
+    on: bool
+    live: dict[str, Ingredient] = field(default_factory=dict)  # by name_key
+    archived: dict[str, Ingredient] = field(default_factory=dict)
+    made: dict[str, Ingredient] = field(default_factory=dict)
+
+
+def _load_auto_add(scope: VenueScope, body: InvoiceIn) -> AutoAdd:
+    auto = AutoAdd(on=scope.venue.auto_add_ingredients)
+    keys = {
+        name_key(line.new_ingredient_name)
+        for line in body.lines
+        if line.new_ingredient_name is not None and clean_name(line.new_ingredient_name)
+    }
+    if keys:
+        for found in scope.scalars(scope.select(Ingredient, Ingredient.name_key.in_(keys))):
+            (auto.archived if found.archived_at is not None else auto.live)[found.name_key] = found
+    return auto
+
+
+def _resolve_new_ingredient(
+    line: LineIn, number_: int, auto: AutoAdd, problems: list[ProblemOut]
+) -> tuple[Ingredient | None, bool]:
+    """The ingredient for a line that names a NEW one: (ingredient, will_be_made). Reports the
+    problems it finds on the line."""
+
+    def problem(name: str, code: str) -> None:
+        problems.append(ProblemOut(line=number_, field=name, code=code))
+
+    assert line.new_ingredient_name is not None
+    if not auto.on:
+        problem("new_ingredient_name", "auto_add_off")
+        return None, False
+    name = clean_name(line.new_ingredient_name)
+    if not 1 <= len(name) <= MAX_NAME_LENGTH:
+        problem("new_ingredient_name", "invalid_ingredient_name")
+        return None, False
+    key = name_key(name)
+    if key in auto.live:
+        return auto.live[key], False  # the name exists: link to it, never a second one
+    if key in auto.archived:
+        problem("new_ingredient_name", "ingredient_archived")
+        return None, False
+    if line.pack_unit not in UNITS:
+        problem("pack_unit", "unit_not_in_family")
+        return None, False
+    if key not in auto.made:
+        auto.made[key] = Ingredient(
+            id=uuid.uuid4(),
+            name=name,
+            unit_family=UNITS[line.pack_unit].family,
+            source="invoice",
+        )
+    return auto.made[key], True
+
+
 def _check_line(
     line: LineIn,
     number_: int,
     kinds_before: list[str],
     ingredients: dict[uuid.UUID, Ingredient],
     problems: list[ProblemOut],
+    auto: AutoAdd,
 ) -> CheckedLine | None:
     """Check one line completely and report EVERY problem on it. None if any was found."""
     before = len(problems)
@@ -371,13 +451,19 @@ def _check_line(
             problem("line_total", "invalid_price")
 
     ingredient = None
+    is_new = False
     packs = size = unit = None
     has_amounts = any(x is not None for x in (line.packs, line.pack_size, line.pack_unit))
     if kind == "ingredient":
         found = None
-        if line.ingredient_id is None:
+        if line.ingredient_id is None and line.new_ingredient_name is not None:
+            ingredient, is_new = _resolve_new_ingredient(line, number_, auto, problems)
+            found = ingredient
+        elif line.ingredient_id is None:
             problem("ingredient_id", "ingredient_required")
         else:
+            if line.new_ingredient_name is not None:
+                problem("new_ingredient_name", "ingredient_not_allowed")
             try:
                 found = ingredients.get(uuid.UUID(line.ingredient_id))
             except ValueError:
@@ -400,6 +486,8 @@ def _check_line(
     else:
         if line.ingredient_id is not None:
             problem("ingredient_id", "ingredient_not_allowed")
+        if line.new_ingredient_name is not None:
+            problem("new_ingredient_name", "ingredient_not_allowed")
         if kind == "discount" and has_amounts:
             problem("packs", "ingredient_not_allowed")
         if kind in ATTACHABLE_KINDS:
@@ -426,6 +514,7 @@ def _check_line(
         pack_unit=unit,
         moms_rate=moms_rate,
         ingredient=ingredient,
+        new_ingredient=is_new,
         attaches_to_line=line.attaches_to_line if kind in ATTACHABLE_KINDS else None,
     )
 
@@ -454,11 +543,16 @@ def check_invoice(scope: VenueScope, body: InvoiceIn, today: date) -> CheckedInv
         else {}
     )
 
+    auto = _load_auto_add(scope, body)
     checked: list[CheckedLine | None] = []
     kinds: list[str] = []
     for index, line in enumerate(body.lines, start=1):
-        checked.append(_check_line(line, index, kinds, ingredients, problems))
+        checked.append(_check_line(line, index, kinds, ingredients, problems, auto))
         kinds.append(line.kind)
+    if len(auto.made) > MAX_NEW_INGREDIENTS:
+        problems.append(
+            ProblemOut(line=None, field="new_ingredient_name", code="too_many_new_ingredients")
+        )
 
     # The net price of each ingredient line: its own total plus the discount lines attached to it
     # (an attached pant line is NOT added: pant is never part of an ingredient's price).
@@ -505,6 +599,7 @@ def check_invoice(scope: VenueScope, body: InvoiceIn, today: date) -> CheckedInv
         amounts["total_to_pay"],
         [c for c in checked if c is not None],
         total_given=body.total_ex_moms is not None,
+        new_ingredients=tuple(auto.made.values()),
     )
 
 
@@ -614,6 +709,14 @@ def check_a_draft(
         total_given=invoice.total_given,
         lines=lines,
         warnings=warnings,
+        will_create=[
+            NewIngredientOut(
+                name=new.name,
+                unit_family=new.unit_family,
+                lines=[c.number for c in invoice.lines if c.ingredient is new],
+            )
+            for new in invoice.new_ingredients
+        ],
     )
 
 
@@ -661,6 +764,35 @@ def new_invoice_price(
     return row
 
 
+def make_new_ingredients(scope: VenueScope, checked: CheckedInvoice, invoice: Invoice) -> None:
+    """Make the ingredients the invoice asked for, inside the invoice's own transaction. Each one
+    is made in a SAVEPOINT: if someone else made the same name a moment ago (the unique index
+    refuses), only that step is undone and the transaction stays usable. The line then links to
+    the ingredient that is there now, as long as it is the same kind of ingredient; otherwise the
+    whole save is refused (409), and nothing is kept."""
+    for new in checked.new_ingredients:
+        new.created_via_invoice_id = invoice.id
+        try:
+            with scope.savepoint():
+                scope.add(new)
+                scope.flush()
+        except IntegrityError as problem:
+            diagnostics = getattr(problem.orig, "diag", None)
+            if getattr(diagnostics, "constraint_name", None) != NAME_TAKEN_CONSTRAINT:
+                raise
+            existing = scope.scalars(
+                scope.select(Ingredient, Ingredient.name_key == new.name_key).where(
+                    Ingredient.archived_at.is_(None)
+                )
+            )
+            if not existing or existing[0].unit_family != new.unit_family:
+                raise error(409, "duplicate_ingredient_name") from None
+            for c in checked.lines:
+                if c.ingredient is new:
+                    c.ingredient = existing[0]
+                    c.new_ingredient = False
+
+
 def save_invoice(scope: VenueScope, checked: CheckedInvoice) -> Invoice:
     """Everything in ONE transaction: the invoice, its lines, a price for every ingredient
     line. Nothing is kept unless all of it works."""
@@ -679,6 +811,7 @@ def save_invoice(scope: VenueScope, checked: CheckedInvoice) -> Invoice:
             )
             scope.add(invoice)
             scope.flush()  # the unique supplier + number is checked here; gives the invoice its id
+            make_new_ingredients(scope, checked, invoice)
             line_ids: dict[int, uuid.UUID] = {}
             for c in checked.lines:
                 line_ids[c.number] = uuid.uuid4()
@@ -781,6 +914,7 @@ def invoice_out(scope: VenueScope, invoice: Invoice) -> InvoiceOut:
                     id=ingredient.id,
                     name=ingredient.name,
                     archived=ingredient.archived_at is not None,
+                    created_here=ingredient.created_via_invoice_id == invoice.id,
                 )
                 if ingredient
                 else None,

@@ -82,6 +82,13 @@
             },
             "title": "Warnings",
             "type": "array"
+          },
+          "will_create": {
+            "items": {
+              "$ref": "#/components/schemas/NewIngredientOut"
+            },
+            "title": "Will Create",
+            "type": "array"
           }
         },
         "required": [
@@ -94,7 +101,8 @@
           "total_ex_moms",
           "total_given",
           "lines",
-          "warnings"
+          "warnings",
+          "will_create"
         ],
         "title": "CheckOut",
         "type": "object"
@@ -255,6 +263,18 @@
             "title": "Id",
             "type": "string"
           },
+          "made_from_invoice_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Made From Invoice Id"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -356,6 +376,11 @@
         "properties": {
           "archived": {
             "title": "Archived",
+            "type": "boolean"
+          },
+          "created_here": {
+            "default": false,
+            "title": "Created Here",
             "type": "boolean"
           },
           "id": {
@@ -871,6 +896,17 @@
             ],
             "title": "Moms Rate"
           },
+          "new_ingredient_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Ingredient Name"
+          },
           "pack_size": {
             "anyOf": [
               {
@@ -1125,6 +1161,32 @@
           "csrf_token"
         ],
         "title": "Me",
+        "type": "object"
+      },
+      "NewIngredientOut": {
+        "properties": {
+          "lines": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "unit_family": {
+            "title": "Unit Family",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "unit_family",
+          "lines"
+        ],
+        "title": "NewIngredientOut",
         "type": "object"
       },
       "PriceAddedOut": {
