@@ -258,6 +258,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/venues/{venue_id}/invoices/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check A Draft
+         * @description Check a draft invoice WITHOUT saving anything: every problem at once, the sums and
+         *     differences, each ingredient line's price per litre/kilogram/piece, and warnings. The
+         *     browser shows these; it does no maths of its own.
+         */
+        post: operations["check_a_draft_api_venues__venue_id__invoices_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -266,6 +288,25 @@ export interface components {
         ApiError: {
             /** Code */
             code: string;
+        };
+        /** CheckOut */
+        CheckOut: {
+            /** Difference */
+            difference: string;
+            /** Lines */
+            lines: components["schemas"]["LineCheckOut"][];
+            /** Lines Sum */
+            lines_sum: string;
+            /** Mismatch */
+            mismatch: boolean;
+            /** Moms Difference */
+            moms_difference: string | null;
+            /** Moms From Lines */
+            moms_from_lines: string | null;
+            /** To Pay Difference */
+            to_pay_difference: string | null;
+            /** Warnings */
+            warnings: components["schemas"]["WarningOut"][];
         };
         /** DisplayPriceOut */
         DisplayPriceOut: {
@@ -363,6 +404,70 @@ export interface components {
             /** Name */
             name?: string | null;
         };
+        /** InvoiceErrorResponse */
+        InvoiceErrorResponse: {
+            detail: components["schemas"]["InvoiceProblems"];
+        };
+        /** InvoiceIn */
+        InvoiceIn: {
+            /** Invoice Date */
+            invoice_date: string;
+            /** Invoice Number */
+            invoice_number?: string | null;
+            /** Lines */
+            lines: components["schemas"]["LineIn"][];
+            /** Moms Total */
+            moms_total?: string | null;
+            /** Rounding */
+            rounding?: string | null;
+            /** Supplier Name */
+            supplier_name: string;
+            /** Total Ex Moms */
+            total_ex_moms: string;
+            /** Total To Pay */
+            total_to_pay?: string | null;
+        };
+        /** InvoiceProblems */
+        InvoiceProblems: {
+            /** Code */
+            code: string;
+            /** Problems */
+            problems: components["schemas"]["ProblemOut"][];
+        };
+        /** LineCheckOut */
+        LineCheckOut: {
+            current: components["schemas"]["DisplayPriceOut"] | null;
+            /** Line */
+            line: number;
+            /** Price Paid */
+            price_paid: string | null;
+            shown: components["schemas"]["DisplayPriceOut"] | null;
+        };
+        /**
+         * LineIn
+         * @description One line, exactly as typed. Text for every number; amounts only where the kind needs
+         *     them (see docs/M3_PLAN.md section 3).
+         */
+        LineIn: {
+            /** Discount For Line */
+            discount_for_line?: number | null;
+            /** Ingredient Id */
+            ingredient_id?: string | null;
+            /** Kind */
+            kind: string;
+            /** Line Total */
+            line_total: string;
+            /** Moms Rate */
+            moms_rate?: string | null;
+            /** Pack Size */
+            pack_size?: string | null;
+            /** Pack Unit */
+            pack_unit?: string | null;
+            /** Packs */
+            packs?: string | null;
+            /** Text */
+            text: string;
+        };
         /** Me */
         Me: {
             /** Csrf Token */
@@ -418,6 +523,15 @@ export interface components {
             price: string;
             shown: components["schemas"]["DisplayPriceOut"];
         };
+        /** ProblemOut */
+        ProblemOut: {
+            /** Code */
+            code: string;
+            /** Field */
+            field: string;
+            /** Line */
+            line: number | null;
+        };
         /** UnitOut */
         UnitOut: {
             /** Family */
@@ -467,6 +581,13 @@ export interface components {
         VerifyLinkRequest: {
             /** Token */
             token: string;
+        };
+        /** WarningOut */
+        WarningOut: {
+            /** Code */
+            code: string;
+            /** Line */
+            line: number | null;
         };
     };
     responses: never;
@@ -1154,6 +1275,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    check_a_draft_api_venues__venue_id__invoices_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                venue_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvoiceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceErrorResponse"];
                 };
             };
         };

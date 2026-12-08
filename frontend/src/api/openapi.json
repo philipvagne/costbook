@@ -14,6 +14,81 @@
         "title": "ApiError",
         "type": "object"
       },
+      "CheckOut": {
+        "properties": {
+          "difference": {
+            "title": "Difference",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/LineCheckOut"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "lines_sum": {
+            "title": "Lines Sum",
+            "type": "string"
+          },
+          "mismatch": {
+            "title": "Mismatch",
+            "type": "boolean"
+          },
+          "moms_difference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Moms Difference"
+          },
+          "moms_from_lines": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Moms From Lines"
+          },
+          "to_pay_difference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Pay Difference"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/WarningOut"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "lines_sum",
+          "difference",
+          "to_pay_difference",
+          "moms_from_lines",
+          "moms_difference",
+          "mismatch",
+          "lines",
+          "warnings"
+        ],
+        "title": "CheckOut",
+        "type": "object"
+      },
       "DisplayPriceOut": {
         "properties": {
           "exact": {
@@ -267,6 +342,253 @@
         "title": "IngredientPatch",
         "type": "object"
       },
+      "InvoiceErrorResponse": {
+        "properties": {
+          "detail": {
+            "$ref": "#/components/schemas/InvoiceProblems"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "InvoiceErrorResponse",
+        "type": "object"
+      },
+      "InvoiceIn": {
+        "additionalProperties": false,
+        "properties": {
+          "invoice_date": {
+            "title": "Invoice Date",
+            "type": "string"
+          },
+          "invoice_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invoice Number"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/LineIn"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "moms_total": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Moms Total"
+          },
+          "rounding": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rounding"
+          },
+          "supplier_name": {
+            "title": "Supplier Name",
+            "type": "string"
+          },
+          "total_ex_moms": {
+            "title": "Total Ex Moms",
+            "type": "string"
+          },
+          "total_to_pay": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total To Pay"
+          }
+        },
+        "required": [
+          "supplier_name",
+          "invoice_date",
+          "total_ex_moms",
+          "lines"
+        ],
+        "title": "InvoiceIn",
+        "type": "object"
+      },
+      "InvoiceProblems": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/ProblemOut"
+            },
+            "title": "Problems",
+            "type": "array"
+          }
+        },
+        "required": [
+          "code",
+          "problems"
+        ],
+        "title": "InvoiceProblems",
+        "type": "object"
+      },
+      "LineCheckOut": {
+        "properties": {
+          "current": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DisplayPriceOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "line": {
+            "title": "Line",
+            "type": "integer"
+          },
+          "price_paid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Paid"
+          },
+          "shown": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DisplayPriceOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "line",
+          "price_paid",
+          "shown",
+          "current"
+        ],
+        "title": "LineCheckOut",
+        "type": "object"
+      },
+      "LineIn": {
+        "additionalProperties": false,
+        "description": "One line, exactly as typed. Text for every number; amounts only where the kind needs\nthem (see docs/M3_PLAN.md section 3).",
+        "properties": {
+          "discount_for_line": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discount For Line"
+          },
+          "ingredient_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ingredient Id"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "line_total": {
+            "title": "Line Total",
+            "type": "string"
+          },
+          "moms_rate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Moms Rate"
+          },
+          "pack_size": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pack Size"
+          },
+          "pack_unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pack Unit"
+          },
+          "packs": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Packs"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "text",
+          "line_total"
+        ],
+        "title": "LineIn",
+        "type": "object"
+      },
       "Me": {
         "properties": {
           "csrf_token": {
@@ -397,6 +719,36 @@
         "title": "PriceOut",
         "type": "object"
       },
+      "ProblemOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "field": {
+            "title": "Field",
+            "type": "string"
+          },
+          "line": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line"
+          }
+        },
+        "required": [
+          "line",
+          "field",
+          "code"
+        ],
+        "title": "ProblemOut",
+        "type": "object"
+      },
       "UnitOut": {
         "properties": {
           "family": {
@@ -525,6 +877,31 @@
           "token"
         ],
         "title": "VerifyLinkRequest",
+        "type": "object"
+      },
+      "WarningOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "line": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line"
+          }
+        },
+        "required": [
+          "code",
+          "line"
+        ],
+        "title": "WarningOut",
         "type": "object"
       }
     }
@@ -1426,6 +1803,80 @@
         "summary": "Delete Price",
         "tags": [
           "ingredients"
+        ]
+      }
+    },
+    "/api/venues/{venue_id}/invoices/check": {
+      "post": {
+        "description": "Check a draft invoice WITHOUT saving anything: every problem at once, the sums and\ndifferences, each ingredient line's price per litre/kilogram/piece, and warnings. The\nbrowser shows these; it does no maths of its own.",
+        "operationId": "check_a_draft_api_venues__venue_id__invoices_check_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "venue_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Venue Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvoiceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Check A Draft",
+        "tags": [
+          "invoices"
         ]
       }
     }
