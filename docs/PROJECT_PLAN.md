@@ -187,6 +187,7 @@ Each milestone includes **both** the API and the screens, with Swedish and Engli
 - Send login emails in the background and handle send failures (retry or a friendly "try again" message), so a slow or failing email service neither blocks the request nor changes the answer.
 - Send `Referrer-Policy: no-referrer` as a real header from the proxy as well (M1.4 only uses a meta tag and the dev-server header).
 - Abuse limits: a per-venue cap on ingredients (and on venues per person, and later on products and prices), so one account cannot fill the database.
+- Request body size limit (at the reverse proxy and in the API), so nobody can send a huge name or JSON body. Today the ingredient name is only checked after the whole body is read.
 - Consider PostgreSQL row-level security as a second tenant-isolation layer (decisions/0006).
 - Production settings: `APP_ENV=production`, `COOKIE_SECURE=true`, a real email sender (decisions/0008).
 
