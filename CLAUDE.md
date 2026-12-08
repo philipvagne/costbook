@@ -5,7 +5,7 @@ Costbook (working title) is a web app for small businesses that buy ingredients,
 
 The full plan is in `docs/PROJECT_PLAN.md`. Read it before starting any milestone. Work on one milestone at a time, in order.
 
-Current milestone: M3: plan not written yet, use docs/PROJECT_PLAN.md
+Current milestone: M3 (docs/M3_PLAN.md)
 
 ## Who you are working with
 - A self-taught developer learning with AI. Comfortable with Python, some Java and Rust, Docker, PostgreSQL. **New to React/TypeScript**, so explain front-end choices a bit more.

@@ -81,6 +81,12 @@ Both imports (invoices, recipes) work the same way: **upload → AI draft → re
 ### Next
 Waste/trim yield, sub-recipes, weight↔volume conversion, price-change alerts, several suppliers per ingredient, Excel/CSV price-list import, stock counts, notes on competitor prices, more login providers (Apple, Microsoft), BankID.
 - Pant (deposit) is never part of an ingredient cost, in anything. A possible later option: a memo note on a price that is shown but never added to the cost.
+- **Credit notes** (kreditnota): recognise and enter them, as negative lines that never create prices. M3 recognises one and enters nothing.
+- **Spend overview** from the stored invoices: total purchases, pant paid, freight per week or month, per supplier.
+- **Edit a confirmed invoice**, and restore a deleted one.
+- Per-supplier prices and per-supplier match memory.
+- Typing a pack as one text ("24x33cl") in the manual invoice form.
+- **Link a pant line to the product line** it follows ("+ Pant 24x33cl"). M3 keeps it as its own line in the same order.
 - Show the price date in the person's own format in the ingredient list (today it is the plain `2026-12-01`, in both languages). From the M2.4 review.
 
 ### Out of scope
@@ -196,6 +202,7 @@ Each milestone includes **both** the API and the screens, with Swedish and Engli
 - Do not log query strings on `/login/verify` (the login token is in the address). Check the proxy's access log format too.
 - Send login emails in the background and handle send failures (retry or a friendly "try again" message), so a slow or failing email service neither blocks the request nor changes the answer.
 - Send `Referrer-Policy: no-referrer` as a real header from the proxy as well (M1.4 only uses a meta tag and the dev-server header).
+- **The real AI extractor stays off in production** until caps per user, venues per person and a global daily spend cap exist. `EXTRACTOR=anthropic` is for the owner's machine only (M3 plan, section 12b).
 - Abuse limits: a per-venue cap on ingredients (and on venues per person, and later on products and prices), so one account cannot fill the database.
 - Request body size limit (at the reverse proxy and in the API), so nobody can send a huge name or JSON body. Today the ingredient name is only checked after the whole body is read.
 - Consider PostgreSQL row-level security as a second tenant-isolation layer (decisions/0006).
