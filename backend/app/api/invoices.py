@@ -1004,7 +1004,7 @@ def confirm_invoice(
     batch_id = _batch_id_of(body)
     if batch_id is not None:
         batch = scope.get(ImportBatch, batch_id)  # another venue's batch: 404
-        if batch is None or batch.proposed is None:
+        if batch is None or "lines" not in (batch.proposed or {}):  # only a real draft
             raise error(404, "not_found")
         if batch.confirmed_at is not None:
             raise error(409, "batch_used")

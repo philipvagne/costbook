@@ -2,7 +2,10 @@
 
 There is NO Content-Security-Policy yet (not in nginx.conf, not in the Vite dev server, not in
 index.html); one is planned for M7. This test fails the moment someone adds one that forgets
-blob:, which would silently blank the file preview (docs/M3_PLAN.md section 6)."""
+blob:, which would silently blank the file preview (docs/M3_PLAN.md section 6).
+
+A note-test, not a guarantee: it reads single lines of three files. A policy split over lines or
+set elsewhere (a back-end header, a compose file) is not seen."""
 
 from pathlib import Path
 

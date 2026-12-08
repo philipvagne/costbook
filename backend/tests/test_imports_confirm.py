@@ -103,13 +103,13 @@ def test_an_attempt_that_failed_cannot_be_confirmed(anna, db):
     assert confirm(anna, body).status_code == 404
 
 
-def test_a_credit_note_batch_can_never_make_an_invoice_by_itself(anna, db):
-    """A credit note gives no draft, but its batch id could still be sent along with a typed
-    invoice. It is accepted like any batch (the person typed the invoice); it is only a record."""
+def test_a_credit_note_batch_cannot_be_claimed_by_an_invoice(anna, db):
+    """A credit note has no draft, so its batch is not a record of a reading and is refused."""
     uploaded = upload(anna, pdf("SCENARIO: credit note")).json()
     assert uploaded["draft"] is None
     body = body_from(clean_upload(anna)["draft"], anna, import_batch_id=uploaded["batch_id"])
-    assert confirm(anna, body).status_code in (201, 422)  # never a server error
+    assert confirm(anna, body).status_code == 404
+    assert db.scalar(select(func.count()).select_from(Invoice)) == 0
 
 
 def test_a_typed_invoice_has_no_batch_and_still_works(anna, db):
