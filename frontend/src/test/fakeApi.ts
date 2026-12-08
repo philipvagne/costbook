@@ -40,3 +40,29 @@ export const ME_WITH_VENUE = {
   ...ME,
   venues: [{ id: 'v1', name: 'Baren', role: 'owner' }],
 }
+
+// An ingredient as the API sends it, for tests. Override what a test cares about.
+export function ingredient(name: string, extra: Record<string, unknown> = {}) {
+  return {
+    id: `id-${name}`,
+    name,
+    unit_family: 'volume',
+    archived: false,
+    current_price: null,
+    ...extra,
+  }
+}
+
+export function currentPrice(rounded: string, exact = rounded, unit = 'l') {
+  return {
+    id: 'p1',
+    price: '312',
+    packs: '1',
+    pack_size: '70',
+    pack_unit: 'cl',
+    cost_per_base_unit: '0.4457142857',
+    shown: { unit, exact, rounded },
+    effective_on: '2026-12-01',
+    created_at: '2026-12-01T10:00:00Z',
+  }
+}

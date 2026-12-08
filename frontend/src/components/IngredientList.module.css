@@ -1,0 +1,33 @@
+.list {
+  list-style: none;
+  padding: 0;
+  margin: var(--space-3) 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Wraps on a narrow phone: name on its own line, then kind and price below it. */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  align-items: baseline;
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.name {
+  font-weight: 600;
+  flex: 1 1 12rem;
+  overflow-wrap: anywhere;
+}
+
+.kind,
+.date,
+.none {
+  color: var(--text-muted);
+}
+
+.priceBox {
+  flex: 0 1 auto;
+}

@@ -2,6 +2,7 @@ import { Route, Routes } from 'react-router-dom'
 import AppShell from './components/AppShell'
 import RequireAuth from './components/RequireAuth'
 import StatusPage from './components/StatusPage'
+import IngredientsPage from './pages/IngredientsPage'
 import LoginPage from './pages/LoginPage'
 import NotFoundPage from './pages/NotFoundPage'
 import StartPage from './pages/StartPage'
@@ -22,6 +23,7 @@ function App() {
           <Route path="/" element={<StartPage />} />
           <Route path="/welcome" element={<WelcomePage />} />
           <Route path="/v/:venueId" element={<VenuePage />} />
+          <Route path="/v/:venueId/ingredients" element={<IngredientsPage />} />
         </Route>
         <Route path="*" element={<NotFoundPage />} />
       </Route>

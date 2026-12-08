@@ -119,6 +119,7 @@
     "priceFrom": "from {{date}}",
     "price": "{{price}} kr per {{unit}}",
     "priceCheap": "under {{limit}} kr per {{unit}}",
-    "errorSummary": "Couldn't save:"
+    "errorSummary": "Couldn't save:",
+    "back": "Back"
   }
 }

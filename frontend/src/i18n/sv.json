@@ -119,6 +119,7 @@
     "priceFrom": "från {{date}}",
     "price": "{{price}} kr per {{unit}}",
     "priceCheap": "under {{limit}} kr per {{unit}}",
-    "errorSummary": "Det gick inte att spara:"
+    "errorSummary": "Det gick inte att spara:",
+    "back": "Tillbaka"
   }
 }
