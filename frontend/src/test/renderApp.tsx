@@ -1,6 +1,6 @@
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query'
 import { render } from '@testing-library/react'
-import { MemoryRouter, useLocation } from 'react-router-dom'
+import { createMemoryRouter, RouterProvider, useLocation } from 'react-router-dom'
 import App from '../App'
 import { createQueryClient } from '../api/queryClient'
 
@@ -15,12 +15,23 @@ export function renderApp(
   address: string,
   client: QueryClient = createQueryClient({ retries: false }),
 ) {
+  const router = createMemoryRouter(
+    [
+      {
+        path: '*',
+        element: (
+          <>
+            <App />
+            <ShowAddress />
+          </>
+        ),
+      },
+    ],
+    { initialEntries: [address] },
+  )
   const result = render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[address]}>
-        <App />
-        <ShowAddress />
-      </MemoryRouter>
+      <RouterProvider router={router} />
     </QueryClientProvider>,
   )
   return { ...result, client }
