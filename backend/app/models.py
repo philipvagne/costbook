@@ -159,6 +159,7 @@ class Membership(Base):
 # Rules and reasons: docs/M2_PLAN.md section 4 and decision 0012 (composite foreign keys).
 
 PRICE_SOURCE_MANUAL = "manual"
+PRICE_SOURCE_INVOICE = "invoice"  # M3: the price came from a confirmed invoice line
 
 
 class Ingredient(VenueOwned, Base):
@@ -223,7 +224,21 @@ class IngredientPrice(VenueOwned, Base):
         CheckConstraint(
             "pack_unit IN ('ml', 'cl', 'dl', 'l', 'g', 'kg', 'piece')", name="pack_unit_valid"
         ),
-        CheckConstraint("source IN ('manual')", name="source_valid"),
+        CheckConstraint("source IN ('manual', 'invoice')", name="source_valid"),
+        # M3: a price belongs to an invoice line exactly when its source is "invoice".
+        # invoice_line_id is allowed to be empty (a manual price has no invoice), so it is on
+        # the allow-list in tests/test_venue_reference_guard.py; this CHECK is what ties it to
+        # the source.
+        CheckConstraint(
+            "(source = 'invoice') = (invoice_line_id IS NOT NULL)", name="invoice_line_iff_invoice"
+        ),
+        ForeignKeyConstraint(
+            ["venue_id", "invoice_line_id"],
+            ["invoice_lines.venue_id", "invoice_lines.id"],
+            name="fk_ingredient_prices_venue_id_invoice_lines",
+        ),
+        # One price per invoice line (a NULL never counts as a duplicate).
+        UniqueConstraint("invoice_line_id", name="uq_ingredient_prices_invoice_line_id"),
         # "Current price" lookup: the live prices of one ingredient, newest first.
         Index(
             "ix_ingredient_prices_current",
@@ -244,6 +259,7 @@ class IngredientPrice(VenueOwned, Base):
     cost_per_base_unit: Mapped[Decimal] = mapped_column(Numeric(20, 10))  # per ml, g or piece
     effective_on: Mapped[date] = mapped_column(Date)
     source: Mapped[str] = mapped_column(default=PRICE_SOURCE_MANUAL)
+    invoice_line_id: Mapped[uuid.UUID | None]  # set only when source is "invoice"
     # If the person is ever deleted, the price stays (created_by becomes empty).
     created_by: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL")
@@ -252,3 +268,178 @@ class IngredientPrice(VenueOwned, Base):
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     ingredient: Mapped[Ingredient] = relationship(back_populates="prices")
+
+
+# --- M3: invoices -----------------------------------------------------------------------------
+# Rules and reasons: docs/M3_PLAN.md section 3. Only CONFIRMED invoices are stored (no drafts).
+
+MAX_SUPPLIER_LENGTH = 100
+MAX_INVOICE_NUMBER_LENGTH = 50
+MAX_LINE_TEXT_LENGTH = 200
+INVOICE_LINE_KINDS = ("ingredient", "pant", "freight", "discount", "other")
+EARLIEST_INVOICE_DATE = "2000-01-01"  # the same floor as price dates (decision 0014)
+
+
+class Invoice(VenueOwned, Base):
+    """One confirmed supplier invoice. The header totals are kept as given, so a total that did
+    not add up when it was confirmed stays visible later. Soft-deleted (deleted_at), together
+    with the prices it made, when it was a mistake."""
+
+    __tablename__ = "invoices"
+    __table_args__ = (
+        UniqueConstraint("venue_id", "id", name="uq_invoices_venue_id_id"),
+        CheckConstraint(
+            f"length(supplier_name) BETWEEN 1 AND {MAX_SUPPLIER_LENGTH}"
+            " AND supplier_name = btrim(supplier_name)",
+            name="supplier_valid",
+        ),
+        CheckConstraint("length(supplier_key) > 0", name="supplier_key_not_blank"),
+        # The number and its matching key exist together, or neither does.
+        CheckConstraint(
+            "(invoice_number IS NULL) = (invoice_number_key IS NULL)",
+            name="number_and_key_together",
+        ),
+        CheckConstraint(
+            f"invoice_number IS NULL OR (length(invoice_number) BETWEEN 1 AND "
+            f"{MAX_INVOICE_NUMBER_LENGTH} AND invoice_number = btrim(invoice_number)"
+            " AND length(invoice_number_key) > 0)",
+            name="number_valid",
+        ),
+        CheckConstraint(f"invoice_date >= DATE '{EARLIEST_INVOICE_DATE}'", name="date_not_ancient"),
+        CheckConstraint("total_ex_moms >= 0", name="total_not_negative"),
+        CheckConstraint("moms_total IS NULL OR moms_total >= 0", name="moms_not_negative"),
+        CheckConstraint("total_to_pay IS NULL OR total_to_pay >= 0", name="to_pay_not_negative"),
+        # Öresavrundning rounds to whole kronor: never a krona or more.
+        CheckConstraint("rounding IS NULL OR abs(rounding) < 1", name="rounding_small"),
+        # The same invoice twice: same supplier text and same number, among live invoices.
+        Index(
+            "uq_invoices_venue_id_supplier_key_number_key",
+            "venue_id",
+            "supplier_key",
+            "invoice_number_key",
+            unique=True,
+            postgresql_where=text("invoice_number IS NOT NULL AND deleted_at IS NULL"),
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    supplier_name: Mapped[str]
+    supplier_key: Mapped[str]  # set automatically from supplier_name
+    invoice_number: Mapped[str | None]
+    invoice_number_key: Mapped[str | None]  # set automatically from invoice_number
+    invoice_date: Mapped[date] = mapped_column(Date)
+    total_ex_moms: Mapped[Decimal] = mapped_column(Numeric(14, 4))
+    moms_total: Mapped[Decimal | None] = mapped_column(Numeric(14, 4))
+    rounding: Mapped[Decimal | None] = mapped_column(Numeric(14, 4))  # signed
+    total_to_pay: Mapped[Decimal | None] = mapped_column(Numeric(14, 4))
+    created_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL")
+    )
+    created_at: Mapped[datetime] = created_at_column()
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    lines: Mapped[list["InvoiceLine"]] = relationship(
+        back_populates="invoice", order_by="InvoiceLine.position"
+    )
+
+    @validates("supplier_name")
+    def _set_supplier(self, key: str, value: str) -> str:
+        cleaned = clean_name(value)
+        self.supplier_key = name_key(cleaned)
+        return cleaned
+
+    @validates("invoice_number")
+    def _set_number(self, key: str, value: str | None) -> str | None:
+        if value is None:
+            self.invoice_number_key = None
+            return None
+        cleaned = clean_name(value)
+        self.invoice_number_key = name_key(cleaned)
+        return cleaned
+
+
+class InvoiceLine(VenueOwned, Base):
+    """One line of an invoice, in invoice order. Its kind decides what it may carry: only an
+    "ingredient" line has an ingredient and amounts and can make a price. Pant and freight are
+    kept and shown, but never become part of an ingredient cost."""
+
+    __tablename__ = "invoice_lines"
+    __table_args__ = (
+        UniqueConstraint("venue_id", "id", name="uq_invoice_lines_venue_id_id"),
+        UniqueConstraint("invoice_id", "position", name="uq_invoice_lines_invoice_id_position"),
+        ForeignKeyConstraint(
+            ["venue_id", "invoice_id"],
+            ["invoices.venue_id", "invoices.id"],
+            name="fk_invoice_lines_venue_id_invoices",
+        ),
+        ForeignKeyConstraint(
+            ["venue_id", "ingredient_id"],
+            ["ingredients.venue_id", "ingredients.id"],
+            name="fk_invoice_lines_venue_id_ingredients",
+        ),
+        # A discount line may be attached to the product line it belongs to.
+        ForeignKeyConstraint(
+            ["venue_id", "applies_to_line_id"],
+            ["invoice_lines.venue_id", "invoice_lines.id"],
+            name="fk_invoice_lines_venue_id_applies_to",
+        ),
+        CheckConstraint(
+            "kind IN ('ingredient', 'pant', 'freight', 'discount', 'other')", name="kind_valid"
+        ),
+        CheckConstraint("position >= 1", name="position_positive"),
+        CheckConstraint(
+            f"length(text) BETWEEN 1 AND {MAX_LINE_TEXT_LENGTH} AND text = btrim(text)",
+            name="text_valid",
+        ),
+        CheckConstraint("moms_rate IS NULL OR moms_rate BETWEEN 0 AND 100", name="moms_rate_valid"),
+        # The three amounts come together or not at all.
+        CheckConstraint(
+            "(packs IS NULL) = (pack_size IS NULL) AND (packs IS NULL) = (pack_unit IS NULL)",
+            name="amounts_together",
+        ),
+        CheckConstraint(
+            "(packs IS NULL OR packs > 0) AND (pack_size IS NULL OR pack_size > 0)",
+            name="amounts_positive",
+        ),
+        CheckConstraint(
+            "pack_unit IS NULL OR pack_unit IN ('ml', 'cl', 'dl', 'l', 'g', 'kg', 'piece')",
+            name="pack_unit_valid",
+        ),
+        # ingredient_id is allowed to be empty, so it is on the allow-list in
+        # tests/test_venue_reference_guard.py; this CHECK ties it to the kind.
+        CheckConstraint(
+            "(kind = 'ingredient') = (ingredient_id IS NOT NULL)", name="ingredient_iff_kind"
+        ),
+        # An ingredient line has all its amounts (a price is worked out from them).
+        CheckConstraint("kind <> 'ingredient' OR packs IS NOT NULL", name="ingredient_has_amounts"),
+        # The sign of the total follows the kind. A discount takes off money and has no amounts.
+        # Pant, freight and other may be negative (returned pant, a credit line) but not zero.
+        CheckConstraint(
+            "CASE kind WHEN 'ingredient' THEN line_total > 0"
+            " WHEN 'discount' THEN line_total < 0 AND packs IS NULL"
+            " ELSE line_total <> 0 END",
+            name="total_sign_by_kind",
+        ),
+        # applies_to_line_id is allowed to be empty, so it is on the allow-list in
+        # tests/test_venue_reference_guard.py; this CHECK ties it to the kind (and a line
+        # cannot be attached to itself).
+        CheckConstraint(
+            "applies_to_line_id IS NULL OR (kind = 'discount' AND applies_to_line_id <> id)",
+            name="applies_to_only_discount",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    invoice_id: Mapped[uuid.UUID]  # NOT NULL: a NULL would switch the composite key off
+    position: Mapped[int]
+    kind: Mapped[str]
+    text: Mapped[str]  # as printed on the invoice
+    packs: Mapped[int | None]
+    pack_size: Mapped[Decimal | None] = mapped_column(Numeric(14, 4))
+    pack_unit: Mapped[str | None]
+    line_total: Mapped[Decimal] = mapped_column(Numeric(14, 4))  # ex moms, signed
+    moms_rate: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))  # as typed; check only
+    ingredient_id: Mapped[uuid.UUID | None]  # set only when kind is "ingredient"
+    applies_to_line_id: Mapped[uuid.UUID | None]  # set only when kind is "discount"
+
+    invoice: Mapped[Invoice] = relationship(back_populates="lines")

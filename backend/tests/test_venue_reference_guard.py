@@ -30,7 +30,20 @@ from app.tenancy import VenueOwned
 # checked, (2) a CHECK ties the pointer to its kind or source, and (3) a test proves that a set
 # cross-venue pointer is refused (test_invoice_tables.py, one per entry).
 # To add an entry: write the CHECK, add the cross-venue test, and ask the developer first.
-ALLOWED_NULLABLE_POINTERS: dict = {}  # M3.1a adds the first entries together with their tables
+ALLOWED_NULLABLE_POINTERS = {
+    ("invoice_lines", "ingredient_id"): (
+        "only an ingredient line points at an ingredient",
+        "ck_invoice_lines_ingredient_iff_kind",
+    ),
+    ("invoice_lines", "applies_to_line_id"): (
+        "only a discount line can be attached to a product line",
+        "ck_invoice_lines_applies_to_only_discount",
+    ),
+    ("ingredient_prices", "invoice_line_id"): (
+        "only a price that came from an invoice points at an invoice line",
+        "ck_ingredient_prices_invoice_line_iff_invoice",
+    ),
+}
 
 
 def venue_references_with_problems(base, allowed=ALLOWED_NULLABLE_POINTERS) -> list[str]:

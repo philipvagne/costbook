@@ -155,7 +155,7 @@ def test_a_price_is_saved_exactly_as_decimals(db):
         ({"cost_per_base_unit": Decimal("0")}, "cost_positive"),
         ({"pack_unit": "oz"}, "pack_unit_valid"),
         ({"pack_unit": "tsk"}, "pack_unit_valid"),
-        ({"source": "invoice"}, "source_valid"),
+        ({"source": "other"}, "source_valid"),
     ],
 )
 def test_the_database_refuses_bad_price_values(db, change, rule):
