@@ -122,3 +122,52 @@ def test_undoing_the_migration_removes_invoice_prices_but_keeps_typed_ones(
     finally:
         command.upgrade(config, "head")
     assert INVOICE_TABLES <= set(inspect(test_engine).get_table_names())
+
+
+def test_undoing_0006_keeps_an_attached_pant_line_but_loses_its_link(committed_venue, test_engine):
+    from datetime import date
+    from decimal import Decimal
+
+    from sqlalchemy import text
+
+    from app.models import InvoiceLine
+
+    venue_id, ingredient_id, _, _ = committed_venue
+    with Session(test_engine) as db:
+        header = Invoice(
+            venue_id=venue_id,
+            supplier_name="Pantfirman",
+            invoice_number="P-1",
+            invoice_date=date(2026, 6, 10),
+            total_ex_moms=Decimal("1152"),
+        )
+        db.add(header)
+        db.flush()
+        product = InvoiceLine(
+            venue_id=venue_id, invoice_id=header.id, position=1, kind="ingredient",
+            text="Ljus Lager", line_total=Decimal("1056"), packs=Decimal("96"),
+            pack_size=Decimal("33"), pack_unit="cl", ingredient_id=uuid.UUID(ingredient_id),
+        )  # fmt: skip
+        db.add(product)
+        db.flush()
+        db.add(
+            InvoiceLine(
+                venue_id=venue_id, invoice_id=header.id, position=2, kind="pant",
+                text="Pant", line_total=Decimal("96"), applies_to_line_id=product.id,
+            )
+        )  # fmt: skip
+        db.commit()
+
+    config = alembic_config(str(test_engine.url.render_as_string(hide_password=False)))
+    try:
+        command.downgrade(config, "0005")  # must not fail on the attached pant line
+        with test_engine.connect() as connection:
+            rows = connection.execute(
+                text("SELECT kind, applies_to_line_id FROM invoice_lines ORDER BY position")
+            ).all()
+        assert [(kind, pointer is None) for kind, pointer in rows] == [
+            ("ingredient", True),
+            ("pant", True),  # the line stayed, the link went
+        ]
+    finally:
+        command.upgrade(config, "head")

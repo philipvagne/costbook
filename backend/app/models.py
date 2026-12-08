@@ -377,7 +377,7 @@ class InvoiceLine(VenueOwned, Base):
             ["ingredients.venue_id", "ingredients.id"],
             name="fk_invoice_lines_venue_id_ingredients",
         ),
-        # A discount line may be attached to the product line it belongs to.
+        # A discount or pant line may be attached to the product line it belongs to.
         ForeignKeyConstraint(
             ["venue_id", "applies_to_line_id"],
             ["invoice_lines.venue_id", "invoice_lines.id"],
@@ -424,8 +424,9 @@ class InvoiceLine(VenueOwned, Base):
         # tests/test_venue_reference_guard.py; this CHECK ties it to the kind (and a line
         # cannot be attached to itself).
         CheckConstraint(
-            "applies_to_line_id IS NULL OR (kind = 'discount' AND applies_to_line_id <> id)",
-            name="applies_to_only_discount",
+            "applies_to_line_id IS NULL"
+            " OR (kind IN ('discount', 'pant') AND applies_to_line_id <> id)",
+            name="applies_to_discount_or_pant",
         ),
     )
 
@@ -440,6 +441,6 @@ class InvoiceLine(VenueOwned, Base):
     line_total: Mapped[Decimal] = mapped_column(Numeric(14, 4))  # ex moms, signed
     moms_rate: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))  # as typed; check only
     ingredient_id: Mapped[uuid.UUID | None]  # set only when kind is "ingredient"
-    applies_to_line_id: Mapped[uuid.UUID | None]  # set only when kind is "discount"
+    applies_to_line_id: Mapped[uuid.UUID | None]  # only a discount or pant line
 
     invoice: Mapped[Invoice] = relationship(back_populates="lines")

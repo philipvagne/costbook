@@ -331,15 +331,34 @@ def test_a_position_is_used_once_per_invoice(db):
 # --- Attaching a discount to a product line -----------------------------------------------
 
 
-def test_only_a_discount_line_can_be_attached(db):
+def test_only_a_discount_or_pant_line_can_be_attached(db):
     venue = make_venue(db)
     invoice = make_invoice(db, venue)
     product = ingredient_line(db, venue, invoice, make_ingredient(db, venue), 1)
+    other_line(db, venue, invoice, 2, "pant", "96", applies_to_line_id=product.id)  # fine
+    for position, kind, total in [(3, "freight", "5"), (4, "other", "5")]:
+        refuses(
+            db,
+            lambda position=position, kind=kind, total=total: other_line(
+                db, venue, invoice, position, kind, total, applies_to_line_id=product.id
+            ),
+            because="ck_invoice_lines_applies_to_discount_or_pant",
+        )
+    second = make_ingredient(db, venue, "Rom")
     refuses(
         db,
-        lambda: other_line(db, venue, invoice, 2, "pant", "5", applies_to_line_id=product.id),
-        because="ck_invoice_lines_applies_to_only_discount",
-    )
+        lambda: ingredient_line(
+            db, venue, invoice, second, 5,
+            applies_to_line_id=product.id,
+        ),
+        because="ck_invoice_lines_applies_to_discount_or_pant",
+    )  # fmt: skip
+
+
+def test_an_unattached_pant_line_is_still_fine(db):
+    venue = make_venue(db)
+    invoice = make_invoice(db, venue)
+    assert other_line(db, venue, invoice, 1, "pant", "-50").applies_to_line_id is None
 
 
 def test_a_line_cannot_be_attached_to_itself(db):
@@ -350,7 +369,7 @@ def test_a_line_cannot_be_attached_to_itself(db):
         db,
         lambda: other_line(db, venue, invoice, 1, "discount", "-5", id=own_id,
                            applies_to_line_id=own_id),
-        because="ck_invoice_lines_applies_to_only_discount",
+        because="ck_invoice_lines_applies_to_discount_or_pant",
     )  # fmt: skip
 
 
@@ -425,6 +444,19 @@ def test_a_line_cannot_point_at_an_ingredient_of_another_venue(db):  # allow-lis
         db,
         lambda: ingredient_line(db, a, invoice, ingredient_of_b),
         because="fk_invoice_lines_venue_id_ingredients",
+    )
+
+
+def test_a_pant_line_cannot_be_attached_to_a_line_of_another_venue(db):  # allow-list: applies_to
+    a, b = make_venue(db, "A"), make_venue(db, "B")
+    product_of_b = ingredient_line(
+        db, b, make_invoice(db, b, invoice_number="1"), make_ingredient(db, b), 1
+    )
+    invoice_of_a = make_invoice(db, a)
+    refuses(
+        db,
+        lambda: other_line(db, a, invoice_of_a, 1, "pant", "5", applies_to_line_id=product_of_b.id),
+        because="fk_invoice_lines_venue_id_applies_to",
     )
 
 

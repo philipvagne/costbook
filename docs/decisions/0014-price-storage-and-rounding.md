@@ -16,3 +16,5 @@
 **Trade-offs:** two numbers per row (typed and worked out) take more space, and a price entered with the wrong date has to be deleted and added again. The calculation lives only in the API, so the form cannot show the result while typing (a calculate-only endpoint is on the M6 list).
 
 **Possible later:** a memo note on a price that is shown but never added to the cost (for example the pant). See the Next list in `docs/PROJECT_PLAN.md`.
+
+**Pant (added in M3.2c):** a pant line can be attached to the ingredient line it belongs to. It is stored linked to its product so M4 can offer "count pant in the cost" later; today pant is never part of an ingredient's price.
