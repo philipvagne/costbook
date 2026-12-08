@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { components } from './schema'
 import { api, setCsrfToken } from './client'
 import { ApiError, codeFromError } from './errors'
+import { forgetEverythingExceptMe } from './queryClient'
 
 export type Me = components['schemas']['Me']
 
@@ -71,6 +72,7 @@ export function useLogout() {
     },
     onSuccess: () => {
       setCsrfToken(null)
+      forgetEverythingExceptMe(queryClient)
       queryClient.setQueryData(['me'], null)
     },
     onError: (error) => {
