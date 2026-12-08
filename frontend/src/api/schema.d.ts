@@ -416,6 +416,10 @@ export interface components {
             moms_from_lines: string | null;
             /** To Pay Difference */
             to_pay_difference: string | null;
+            /** Total Ex Moms */
+            total_ex_moms: string;
+            /** Total Given */
+            total_given: boolean;
             /** Warnings */
             warnings: components["schemas"]["WarningOut"][];
         };
@@ -547,7 +551,7 @@ export interface components {
             /** Supplier Name */
             supplier_name: string;
             /** Total Ex Moms */
-            total_ex_moms: string;
+            total_ex_moms?: string | null;
             /** Total To Pay */
             total_to_pay?: string | null;
         };
@@ -570,7 +574,7 @@ export interface components {
             /** Supplier Name */
             supplier_name: string;
             /** Total Ex Moms */
-            total_ex_moms: string;
+            total_ex_moms?: string | null;
             /** Total To Pay */
             total_to_pay?: string | null;
         };

@@ -68,6 +68,14 @@
             ],
             "title": "To Pay Difference"
           },
+          "total_ex_moms": {
+            "title": "Total Ex Moms",
+            "type": "string"
+          },
+          "total_given": {
+            "title": "Total Given",
+            "type": "boolean"
+          },
           "warnings": {
             "items": {
               "$ref": "#/components/schemas/WarningOut"
@@ -83,6 +91,8 @@
           "moms_from_lines",
           "moms_difference",
           "mismatch",
+          "total_ex_moms",
+          "total_given",
           "lines",
           "warnings"
         ],
@@ -423,8 +433,15 @@
             "type": "string"
           },
           "total_ex_moms": {
-            "title": "Total Ex Moms",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Ex Moms"
           },
           "total_to_pay": {
             "anyOf": [
@@ -441,7 +458,6 @@
         "required": [
           "supplier_name",
           "invoice_date",
-          "total_ex_moms",
           "lines"
         ],
         "title": "InvoiceConfirm",
@@ -511,8 +527,15 @@
             "type": "string"
           },
           "total_ex_moms": {
-            "title": "Total Ex Moms",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Ex Moms"
           },
           "total_to_pay": {
             "anyOf": [
@@ -529,7 +552,6 @@
         "required": [
           "supplier_name",
           "invoice_date",
-          "total_ex_moms",
           "lines"
         ],
         "title": "InvoiceIn",

@@ -227,6 +227,16 @@ def test_every_header_total_is_kept(anna, cola):
 # --- Confirming: totals that do not add up -----------------------------------------------------
 
 
+def test_an_invoice_without_a_total_is_saved_with_the_lines_sum(anna, cola):
+    body = invoice([ingredient_line(cola), pant_line()])
+    del body["total_ex_moms"]
+    saved = made(anna, body)
+    assert saved["total_ex_moms"] == "1152" and saved["lines_sum"] == "1152"
+    assert (saved["difference"], saved["mismatch"]) == ("0", False)
+    page = anna.client.get(invoices_url(anna, f"/{saved['id']}")).json()
+    assert page["total_ex_moms"] == "1152"
+
+
 def test_a_mismatch_needs_the_persons_tick_and_nothing_is_saved_without_it(anna, cola, db):
     body = invoice([ingredient_line(cola)], total_ex_moms="1072")
     before = row_counts(db)

@@ -96,7 +96,9 @@ class InvoiceIn(Body):
     supplier_name: str
     invoice_number: str | None = None
     invoice_date: str  # YYYY-MM-DD
-    total_ex_moms: str
+    # Total ex moms as printed on the invoice. Left out, the invoice is stored with the sum of
+    # its lines as its total, and nothing is compared (the answer says total_given is false).
+    total_ex_moms: str | None = None
     moms_total: str | None = None
     rounding: str | None = None  # öresavrundning, signed
     total_to_pay: str | None = None
@@ -147,6 +149,8 @@ class TotalsOut(BaseModel):
 
 
 class CheckOut(TotalsOut):
+    total_ex_moms: str  # the total used: as typed, or the lines' sum if none was given
+    total_given: bool  # False: nothing was compared with the invoice's own total
     lines: list[LineCheckOut]
     warnings: list[WarningOut]
 
@@ -244,11 +248,12 @@ class CheckedInvoice(NamedTuple):
     supplier_name: str
     invoice_number: str | None
     invoice_date: date
-    total_ex_moms: Decimal
+    total_ex_moms: Decimal  # as typed, or the lines' sum when none was given
     moms_total: Decimal | None
     rounding: Decimal | None
     total_to_pay: Decimal | None
     lines: list[CheckedLine]
+    total_given: bool = True  # False: the person left the total out, so it is the lines' sum
 
 
 def _parse(problems: list[ProblemOut], line: int | None, name: str, code: str, parse, value):
@@ -281,7 +286,9 @@ def _check_header(
     except HTTPException as problem:
         problems.append(ProblemOut(line=None, field="invoice_date", code=problem.detail["code"]))
     amounts: dict[str, Decimal | None] = {
-        "total_ex_moms": _parse(
+        "total_ex_moms": None
+        if body.total_ex_moms is None
+        else _parse(
             problems,
             None,
             "total_ex_moms",
@@ -476,18 +483,28 @@ def check_invoice(scope: VenueScope, body: InvoiceIn, today: date) -> CheckedInv
         except InvalidAmount:
             problems.append(ProblemOut(line=c.number, field="line_total", code="invalid_amount"))
 
+    total = amounts["total_ex_moms"]
+    if body.total_ex_moms is None and not problems:
+        # No printed total given: it is the lines' sum (worked out here, never in the browser),
+        # as long as that is a total the database accepts.
+        total = sum((c.total for c in checked if c is not None), Decimal(0))
+        try:
+            parse_header_amount(number(total))
+        except InvalidAmount:
+            problems.append(ProblemOut(line=None, field="total_ex_moms", code="invalid_total"))
     if problems:
         raise invalid_invoice(problems)
-    assert supplier and invoice_date and amounts["total_ex_moms"] is not None
+    assert supplier and invoice_date and total is not None
     return CheckedInvoice(
         supplier,
         number_text,
         invoice_date,
-        amounts["total_ex_moms"],
+        total,
         amounts["moms_total"],
         amounts["rounding"],
         amounts["total_to_pay"],
         [c for c in checked if c is not None],
+        total_given=body.total_ex_moms is not None,
     )
 
 
@@ -591,7 +608,13 @@ def check_a_draft(
         warnings.append(WarningOut(code="moms_differs", line=None))
     if already_saved(scope, invoice):
         warnings.append(WarningOut(code="duplicate_invoice", line=None))
-    return CheckOut(**totals_out(totals), lines=lines, warnings=warnings)
+    return CheckOut(
+        **totals_out(totals),
+        total_ex_moms=number(invoice.total_ex_moms),
+        total_given=invoice.total_given,
+        lines=lines,
+        warnings=warnings,
+    )
 
 
 # --- Saving ---------------------------------------------------------------------------------

@@ -111,6 +111,40 @@ def test_a_moms_difference_is_a_warning_not_a_mismatch(anna, cola):
     assert {"code": "moms_differs", "line": None} in answer["warnings"]
 
 
+def without_total(body: dict) -> dict:
+    return {key: value for key, value in body.items() if key != "total_ex_moms"}
+
+
+def test_a_missing_total_is_the_lines_sum_and_nothing_is_compared(anna, cola):
+    body = without_total(invoice([ingredient_line(cola), pant_line(), freight_line()]))
+    data = check(anna, body).json()
+    assert data["total_ex_moms"] == "1302" and data["lines_sum"] == "1302"
+    assert (data["total_given"], data["difference"], data["mismatch"]) == (False, "0", False)
+
+
+def test_a_typed_total_is_compared_as_before_and_reported_as_given(anna, cola):
+    data = check(anna, invoice([ingredient_line(cola)], total_ex_moms="1072")).json()
+    assert data["total_given"] is True and data["total_ex_moms"] == "1072"
+    assert (data["difference"], data["mismatch"]) == ("16", True)
+
+
+def test_a_missing_total_still_checks_the_to_pay_total(anna, cola):
+    """No printed total, but the invoice says what to pay: moms and to-pay are still compared."""
+    body = without_total(invoice([ingredient_line(cola)], moms_total="264", total_to_pay="1330"))
+    data = check(anna, body).json()
+    assert data["to_pay_difference"] == "10" and data["mismatch"] is True  # 1056 + 264 != 1330
+
+
+def test_a_missing_total_cannot_be_a_negative_sum(anna):
+    body = without_total(invoice([pant_line(line_total="-50")]))
+    assert problems(check(anna, body)) == [(None, "total_ex_moms", "invalid_total")]
+
+
+def test_a_garbled_line_still_reports_its_own_problem_when_the_total_is_missing(anna, cola):
+    body = without_total(invoice([ingredient_line(cola, packs="0")]))
+    assert problems(check(anna, body)) == [(1, "packs", "invalid_packs")]
+
+
 # --- Warnings -------------------------------------------------------------------------------
 
 

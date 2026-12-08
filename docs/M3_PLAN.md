@@ -300,7 +300,7 @@ Art.nr  Benämning                   Antal Enh  À-pris  Moms  Summa
 - The memory screen shows the **lower-case key**, so no extra column was added to the data model. A remembered archived ingredient gives the kind but no ingredient.
 - **Article numbers (M3.6).** The extractor also reads the supplier's article number (the "Art.nr" column) when there is one. Decide from the evaluation whether the match memory should key on **supplier plus article number** instead of the text only (the same product is often printed with slightly different text; an article number does not change). **No schema change before that decision.**
 
-## M3.4 plan: the shared review screen (proposal, waiting for approval)
+## M3.4 plan: the shared review screen (approved 2026-12-09)
 
 **Rules this screen follows ("automation first").** The app fills in everything it can and the person only corrects, so the fewest possible boxes need touching: the top total starts as the sum of the lines; a line's text defaults to the ingredient's name; pant, freight and discount lines are filled in by the app and shown compactly as "other lines, not counted"; the kind of an other line is chosen from its text; the checking happens by itself while the person types (no Check button). It must feel simpler than the M3.2 form: an ingredient line has **4 boxes** (ingredient, packs, size with unit, amount) instead of 9.
 
@@ -351,7 +351,7 @@ A value read by AI has the yellow mark and the word "AI" until the person has to
 
 ### What changes under the hood
 
-1. **API, small:** `total_ex_moms` becomes optional on `check` and on confirm. Left out, the API uses the sum of the lines (it does the maths, as always) and the answer says the total was not given, so there is nothing to compare and no mismatch. Typed, it is compared exactly as today. The stored value is always a number, so no data-model change. The answer also carries the resolved total.
+1. **API, small:** `total_ex_moms` becomes optional on `check` and on confirm. Left out, the API uses the sum of the lines (it does the maths, as always) and the answer says the total was not given, so there is nothing to compare and no mismatch. Typed, it is compared exactly as today. The stored value is always a number, so no data-model change. The answer also carries the resolved total. **A blank total is stored as the lines' sum** (so the saved invoice shows difference 0), and while it is blank the screen says "Totalen har inte jämförts med fakturan" (approved wording). A blank total whose lines sum is negative or too large for the database is refused with `invalid_total` on the total.
 2. **State:** the form's one list of lines becomes two: items (ingredient lines) and other lines (pant, freight, discount, other). Sent to the API as items first, then other lines, then the attached pant lines of M3.2c; problems are mapped back by group and position (the same idea as M3.2c, generalised).
 3. **Automatic checking:** after the person pauses typing (about 0.7 s) and every ingredient line has its four boxes filled in, the screen calls `check` by itself and shows the totals bar and per-line prices. A refused draft from this automatic check shows nothing (the person is not finished); problems appear when the person presses Save. The "Kontrollera" button goes away.
 4. **Text default:** choosing an ingredient fills the text box with its name if the text box is empty (nothing sent to the server for this; it is only the box).
@@ -375,3 +375,5 @@ Total left empty sums the lines and shows no mismatch; a typed total that differ
 3. **Moving to a data router** for the unsaved-changes guard on links. Recommended: yes, it is a small change in `main.tsx` and the test helper. Alternative: guard only closing the tab and the back button of the browser.
 4. **The ingredient picker as input plus datalist** (no package). Recommended: yes. Alternative: an accessible combobox library (a new dependency, to be approved).
 5. **(b) cannot be seen in the browser until M3.5.** Recommended: accept and prove it with component tests now.
+
+**Approved answers (2026-12-09).** (1) Optional total: yes, wording above. (2) Automatic check: yes, debounced about 500 ms; an answer that arrives after a newer request was sent never overwrites the newer one; no red errors for a line still being filled in: they show after the person leaves a box, or on Save. (3) Data router: yes, as its own first commit with check-all green before anything is built on it (done: commit "M3.4 part 0"). (4) Ingredient input with the browser's suggestion list, no new package; text that matches no ingredient shows "Välj en ingrediens" and blocks Save; "new ingredient" keeps working. (5) The AI draft is proved with fixture drafts in component tests.
