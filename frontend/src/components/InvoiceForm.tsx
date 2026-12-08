@@ -125,10 +125,16 @@ export default function InvoiceForm({
     suggest
       .mutateAsync([asked])
       .then(([answer]) => {
-        if (!answer || answer.source === 'default') return
+        if (!answer) return
         setLines((current) =>
           current.map((l) => {
             if (l.key !== key || l.touched || l.text.trim() !== asked) return l
+            if (answer.source === 'default') {
+              // Nothing matches this text any more: take back what the OLD text suggested.
+              return l.suggested === ''
+                ? l
+                : { ...l, kind: 'ingredient', suggested: '', ingredientId: '' }
+            }
             const filled = {
               ...l,
               kind: answer.kind as LineKind,

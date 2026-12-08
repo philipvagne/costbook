@@ -254,7 +254,14 @@ def test_signed_out_is_401_on_every_route(anna):
 
 @pytest.mark.parametrize(
     "body",
-    [{}, {"texts": "Pant"}, {"texts": [1]}, {"texts": ["x"], "extra": 1}, {"texts": ["x"] * 201}],
+    [
+        {},
+        {"texts": "Pant"},
+        {"texts": [1]},
+        {"texts": ["x"], "extra": 1},
+        {"texts": ["x"] * 201},
+        {"texts": ["x" * 1001]},
+    ],
 )
 def test_suggest_refuses_a_malformed_body(anna, body):
     response = anna.client.post(invoices_url(anna, "/suggest"), json=body, headers=csrf(anna.me))

@@ -48,6 +48,7 @@ export default function InvoiceLineEditor({
         <label htmlFor={id('kind')}>{t('invoices.kindLabel')}</label>
         <select
           id={id('kind')}
+          aria-describedby={line.suggested ? `${id('kind')}-hint` : undefined}
           value={line.kind}
           onChange={(event) => onChange('kind', event.target.value as LineKind)}
         >
@@ -58,7 +59,9 @@ export default function InvoiceLineEditor({
           ))}
         </select>
         {line.suggested && (
-          <p className={fields.hint}>{t(`invoices.suggested.${line.suggested}`)}</p>
+          <p id={`${id('kind')}-hint`} className={fields.hint}>
+            {t(`invoices.suggested.${line.suggested}`)}
+          </p>
         )}
       </div>
       <InvoiceField

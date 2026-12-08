@@ -134,6 +134,20 @@ describe('suggestions while typing a line', () => {
     expect(screen.getByLabelText('Typ av rad')).toHaveValue('discount')
   })
 
+  it('takes back an old suggestion when the edited text matches nothing', async () => {
+    let answer = answerWith('pant', 'words')
+    serve({ [`POST ${SUGGEST}`]: () => answer() })
+    await openForm()
+    type('Text på raden', 'Returpant')
+    leaveText()
+    await waitFor(() => expect(screen.getByLabelText('Typ av rad')).toHaveValue('pant'))
+    answer = answerWith('other', 'default')
+    type('Text på raden', 'Banan lådor')
+    leaveText()
+    await waitFor(() => expect(screen.getByLabelText('Typ av rad')).toHaveValue('ingredient'))
+    expect(screen.queryByText(/Föreslagen utifrån texten/)).not.toBeInTheDocument()
+  })
+
   it('does nothing for an empty text, and quietly survives a failing answer', async () => {
     const requests = serve({ [`POST ${SUGGEST}`]: () => apiError(500, 'boom') })
     await openForm()

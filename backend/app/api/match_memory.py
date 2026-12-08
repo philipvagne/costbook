@@ -2,9 +2,10 @@
 
 import uuid
 from datetime import datetime
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 
 from app import match_memory
 from app.api.errors import ErrorResponse, error
@@ -24,7 +25,9 @@ ERRORS = {401: {"model": ErrorResponse}, 404: {"model": ErrorResponse}}
 
 
 class SuggestIn(Body):
-    texts: list[str] = Field(max_length=MAX_TEXTS)
+    texts: list[Annotated[str, StringConstraints(max_length=MAX_TEXT_CHARS)]] = Field(
+        max_length=MAX_TEXTS
+    )
 
 
 class SuggestionOut(BaseModel):
