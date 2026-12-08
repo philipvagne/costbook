@@ -54,7 +54,17 @@
     "unknown": "Something went wrong. Please try again in a moment.",
     "invalid_venue_name": "Enter a name between 1 and 100 characters.",
     "google_failed": "Google sign-in did not work. Try again, or use an email sign-in link.",
-    "google_not_available": "Google sign-in is not available right now. Use an email sign-in link."
+    "google_not_available": "Google sign-in is not available right now. Use an email sign-in link.",
+    "invalid_ingredient_name": "Write a name, 100 characters at most.",
+    "invalid_price": "That price doesn't look right. Try 312.50.",
+    "invalid_packs": "Number of packs must be a whole number, 1–10,000.",
+    "invalid_pack_size": "That size doesn't look right. Try 70 or 0.5.",
+    "invalid_amount": "These numbers give a price per unit that is too small or too big. Check the price and size.",
+    "unit_not_in_family": "That unit doesn't fit. Liquids use ml, cl, dl or l; weight uses g or kg.",
+    "invalid_date": "That date doesn't look right. Use year-month-day, like 2026-12-01.",
+    "date_in_future": "That date hasn't come yet. Pick today or earlier.",
+    "duplicate_ingredient_name": "You already have an ingredient with that name.",
+    "ingredient_archived": "This ingredient is archived. Restore it first."
   },
   "welcome": {
     "title": "Welcome! What is your place called?",
@@ -66,6 +76,49 @@
   },
   "venue": {
     "loading": "Loading your place …",
-    "hello": "Soon you will be able to add ingredients and see what each portion costs."
+    "hello": "Soon you will be able to add ingredients and see what each portion costs.",
+    "ingredientsLink": "Ingredients"
+  },
+  "units": {
+    "ml": "ml",
+    "cl": "cl",
+    "dl": "dl",
+    "l": "l",
+    "g": "g",
+    "kg": "kg",
+    "piece": "piece"
+  },
+  "ingredients": {
+    "title": "Ingredients",
+    "loading": "Loading ingredients …",
+    "empty": "No ingredients yet. Add your first one and we'll work out what it costs per litre, kilo or piece.",
+    "newButton": "New ingredient",
+    "kind": {
+      "legend": "What is it?",
+      "volume": "Liquid",
+      "weight": "Weight",
+      "count": "Count"
+    },
+    "countHint": "Buying lemons by the kilo, say? Enter 1 pack with roughly that many pieces.",
+    "nameLabel": "Name",
+    "namePlaceholder": "For example Vodka",
+    "withPrice": "Add a price now",
+    "priceLegend": "Price",
+    "priceLabel": "What did it cost? (kr, excluding VAT)",
+    "priceHelp": "The price for all the packs together. Deposit (pant) is not included.",
+    "packsLabel": "Number of packs",
+    "sizeLabel": "Size of one pack",
+    "unitLabel": "Unit",
+    "dateLabel": "Date",
+    "spaceHint": "Write it without spaces, like 1250 or 1250.50.",
+    "save": "Save",
+    "saving": "Saving …",
+    "saved": "Saved: {{name}}",
+    "savedWithPrice": "Saved: {{name}} · {{price}}",
+    "noPrice": "No price yet",
+    "priceFrom": "from {{date}}",
+    "price": "{{price}} kr per {{unit}}",
+    "priceCheap": "under {{limit}} kr per {{unit}}",
+    "errorSummary": "Couldn't save:"
   }
 }

@@ -54,7 +54,17 @@
     "unknown": "Något gick fel. Försök igen om en stund.",
     "invalid_venue_name": "Skriv ett namn på mellan 1 och 100 tecken.",
     "google_failed": "Inloggningen med Google gick inte. Försök igen, eller använd en inloggningslänk med e-post.",
-    "google_not_available": "Inloggning med Google fungerar inte just nu. Använd en inloggningslänk med e-post."
+    "google_not_available": "Inloggning med Google fungerar inte just nu. Använd en inloggningslänk med e-post.",
+    "invalid_ingredient_name": "Skriv ett namn, högst 100 tecken.",
+    "invalid_price": "Priset stämmer inte. Skriv till exempel 312,50.",
+    "invalid_packs": "Antal förpackningar ska vara ett helt tal, 1–10 000.",
+    "invalid_pack_size": "Storleken stämmer inte. Skriv till exempel 70 eller 0,5.",
+    "invalid_amount": "Siffrorna ger ett pris per enhet som blir för litet eller för stort. Kolla priset och storleken.",
+    "unit_not_in_family": "Den enheten passar inte här. Vätska mäts i ml, cl, dl eller l, vikt i g eller kg.",
+    "invalid_date": "Datumet stämmer inte. Skriv år-månad-dag, till exempel 2026-12-01.",
+    "date_in_future": "Datumet har inte kommit än. Välj idag eller ett tidigare datum.",
+    "duplicate_ingredient_name": "Du har redan en ingrediens med det namnet.",
+    "ingredient_archived": "Den här ingrediensen är arkiverad. Återställ den först."
   },
   "welcome": {
     "title": "Välkommen! Vad heter ditt ställe?",
@@ -66,6 +76,49 @@
   },
   "venue": {
     "loading": "Hämtar ditt ställe …",
-    "hello": "Här kommer du snart kunna lägga in ingredienser och räkna ut vad varje portion kostar."
+    "hello": "Här kommer du snart kunna lägga in ingredienser och räkna ut vad varje portion kostar.",
+    "ingredientsLink": "Ingredienser"
+  },
+  "units": {
+    "ml": "ml",
+    "cl": "cl",
+    "dl": "dl",
+    "l": "l",
+    "g": "g",
+    "kg": "kg",
+    "piece": "styck"
+  },
+  "ingredients": {
+    "title": "Ingredienser",
+    "loading": "Hämtar ingredienser …",
+    "empty": "Inga ingredienser än. Lägg till din första, så räknar vi ut vad den kostar per liter, kilo eller styck.",
+    "newButton": "Ny ingrediens",
+    "kind": {
+      "legend": "Vad är det?",
+      "volume": "Vätska",
+      "weight": "Vikt",
+      "count": "Antal"
+    },
+    "countHint": "Köper du till exempel citroner per kilo? Skriv 1 förpackning med ungefär så många styck.",
+    "nameLabel": "Namn",
+    "namePlaceholder": "Till exempel Vodka",
+    "withPrice": "Lägg till pris nu",
+    "priceLegend": "Pris",
+    "priceLabel": "Vad kostade det? (kr, utan moms)",
+    "priceHelp": "Priset för alla förpackningar tillsammans. Pant räknas inte med.",
+    "packsLabel": "Antal förpackningar",
+    "sizeLabel": "Storlek på en förpackning",
+    "unitLabel": "Enhet",
+    "dateLabel": "Datum",
+    "spaceHint": "Skriv utan mellanslag, till exempel 1250 eller 1250,50.",
+    "save": "Spara",
+    "saving": "Sparar …",
+    "saved": "Sparat: {{name}}",
+    "savedWithPrice": "Sparat: {{name}} · {{price}}",
+    "noPrice": "Inget pris än",
+    "priceFrom": "från {{date}}",
+    "price": "{{price}} kr per {{unit}}",
+    "priceCheap": "under {{limit}} kr per {{unit}}",
+    "errorSummary": "Det gick inte att spara:"
   }
 }
