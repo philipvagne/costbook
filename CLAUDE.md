@@ -5,7 +5,7 @@ Costbook (working title) is a web app for small businesses that buy ingredients,
 
 The full plan is in `docs/PROJECT_PLAN.md`. Read it before starting any milestone. Work on one milestone at a time, in order.
 
-Current milestone: M2 (docs/M2_PLAN.md)
+Current milestone: M3: plan not written yet, use docs/PROJECT_PLAN.md
 
 ## Who you are working with
 - A self-taught developer learning with AI. Comfortable with Python, some Java and Rust, Docker, PostgreSQL. **New to React/TypeScript**, so explain front-end choices a bit more.
@@ -27,6 +27,7 @@ Current milestone: M2 (docs/M2_PLAN.md)
 ## Commands
 Keep this section up to date as the project grows. Shell is Git Bash on Windows; run from the repo root. The back end uses its virtual environment at `backend/.venv` (use `.venv/Scripts/python -m ...`).
 - Run the API (checks the database, migrates, starts): `./scripts/start-api.sh` (API on port 8000)
+- Stop the API (if port 8000 is stuck): `./scripts/stop-api.sh`
 - Run the front end: `./scripts/start-frontend.sh` (open http://localhost:5173)
 - All CI checks except Docker: `./scripts/check-all.sh`
 - Docker (verified in CI, optional locally): `docker compose up --build` (needs `POSTGRES_PASSWORD`; http://localhost:8080)
