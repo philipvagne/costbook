@@ -42,6 +42,10 @@ ALLOWED_NULLABLE_POINTERS = {
         "only a discount or pant line can be attached to a product line",
         "ck_invoice_lines_applies_to_discount_or_pant",
     ),
+    ("match_memory", "ingredient_id"): (
+        "only a remembered ingredient line points at an ingredient",
+        "ck_match_memory_ingredient_iff_kind",
+    ),
     ("ingredient_prices", "invoice_line_id"): (
         "only a price that came from an invoice points at an invoice line",
         "ck_ingredient_prices_invoice_line_iff_invoice",

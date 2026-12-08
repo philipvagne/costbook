@@ -444,3 +444,37 @@ class InvoiceLine(VenueOwned, Base):
     applies_to_line_id: Mapped[uuid.UUID | None]  # only a discount or pant line
 
     invoice: Mapped[Invoice] = relationship(back_populates="lines")
+
+
+class MatchMemory(VenueOwned, Base):
+    """ "This invoice text means this" (M3.3): the kind, and for an ingredient line which
+    ingredient, that a person confirmed the last time this text appeared. One row per text in a
+    venue. Only a convenience for suggestions: nothing is ever priced from it, so a row is
+    really deleted when the person forgets it."""
+
+    __tablename__ = "match_memory"
+    __table_args__ = (
+        UniqueConstraint("venue_id", "text_key", name="uq_match_memory_venue_id_text_key"),
+        ForeignKeyConstraint(
+            ["venue_id", "ingredient_id"],
+            ["ingredients.venue_id", "ingredients.id"],
+            name="fk_match_memory_venue_id_ingredients",
+        ),
+        CheckConstraint(
+            "kind IN ('ingredient', 'pant', 'freight', 'discount', 'other')", name="kind_valid"
+        ),
+        CheckConstraint(
+            f"length(text_key) BETWEEN 1 AND {MAX_LINE_TEXT_LENGTH}", name="text_key_valid"
+        ),
+        # ingredient_id is allowed to be empty, so it is on the allow-list in
+        # tests/test_venue_reference_guard.py; this CHECK ties it to the kind, both ways.
+        CheckConstraint(
+            "(kind = 'ingredient') = (ingredient_id IS NOT NULL)", name="ingredient_iff_kind"
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    text_key: Mapped[str]  # the invoice text, normalised like a name (name_key)
+    kind: Mapped[str]
+    ingredient_id: Mapped[uuid.UUID | None]  # set only when kind is "ingredient"
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
