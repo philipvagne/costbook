@@ -190,7 +190,6 @@ Each milestone includes **both** the API and the screens, with Swedish and Engli
 ### M4 checklist (collected as we go)
 - Archiving an ingredient that is used by a product must warn first (say which products use it, and what happens to their cost). M2 archives without a warning because nothing uses ingredients yet.
 - Per-ingredient conversions that the owner sets once ("1 lemon is about 120 g") and named portions ("a wedge is 1/8 lemon", which differs between kitchens). The app never guesses a number. Produce such as lemons is bought by the kilo or by the piece and used by the piece, half or wedge.
-
 - "Count pant in the cost" as a switch per ingredient or per venue, using the pant lines attached to ingredient lines (M3.2c stores them linked, decision 0014). Today pant is never part of a cost.
 
 ### M5 checklist (collected as we go)
