@@ -129,6 +129,13 @@
     "typed": "{{packs}} × {{size}} {{unit}} for {{price}} kr",
     "addPriceTitle": "Add a price",
     "priceSaved": "Saved: {{price}}",
-    "priceSavedOlder": "Saved. The current price is still {{price}}, because the newer date wins."
+    "priceSavedOlder": "Saved. The current price is still {{price}}, because the newer date wins.",
+    "deleteButton": "Delete",
+    "deleteLabel": "Delete the price from {{date}} ({{typed}})",
+    "deleteAsk": "Delete the price from {{date}} ({{typed}})?",
+    "deleteYes": "Yes, delete",
+    "cancel": "Cancel",
+    "deleting": "Deleting …",
+    "deleted": "The price is deleted."
   }
 }

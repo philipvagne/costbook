@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router-dom'
 import { useState } from 'react'
-import { useAddPrice, useIngredient, useUnits } from '../api/ingredients'
+import { useAddPrice, useDeletePrice, useIngredient, useUnits } from '../api/ingredients'
 import AddPriceForm from '../components/AddPriceForm'
 import LoadError from '../components/LoadError'
 import PriceHistory from '../components/PriceHistory'
@@ -17,6 +17,7 @@ export default function IngredientDetailPage() {
   const ingredient = useIngredient(venueId, ingredientId)
   const units = useUnits()
   const addPrice = useAddPrice(venueId, ingredientId)
+  const removePrice = useDeletePrice(venueId, ingredientId)
   const [today] = useState(() => stockholmToday()) // fixed while the page is open
 
   const error = ingredient.error ?? units.error
@@ -64,7 +65,11 @@ export default function IngredientDetailPage() {
       <h3 id="history-heading" tabIndex={-1}>
         {t('ingredients.historyTitle')}
       </h3>
-      <PriceHistory prices={data.prices} currentId={data.current_price?.id ?? null} />
+      <PriceHistory
+        prices={data.prices}
+        currentId={data.current_price?.id ?? null}
+        remove={removePrice}
+      />
     </section>
   )
 }

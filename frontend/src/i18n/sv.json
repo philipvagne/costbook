@@ -129,6 +129,13 @@
     "typed": "{{packs}} × {{size}} {{unit}} för {{price}} kr",
     "addPriceTitle": "Lägg till pris",
     "priceSaved": "Sparat: {{price}}",
-    "priceSavedOlder": "Sparat. Priset som gäller nu är fortfarande {{price}}, för det nyare datumet vinner."
+    "priceSavedOlder": "Sparat. Priset som gäller nu är fortfarande {{price}}, för det nyare datumet vinner.",
+    "deleteButton": "Ta bort",
+    "deleteLabel": "Ta bort priset från {{date}} ({{typed}})",
+    "deleteAsk": "Ta bort priset från {{date}} ({{typed}})?",
+    "deleteYes": "Ja, ta bort",
+    "cancel": "Avbryt",
+    "deleting": "Tar bort …",
+    "deleted": "Priset är borttaget."
   }
 }
