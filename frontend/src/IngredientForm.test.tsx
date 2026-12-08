@@ -173,6 +173,33 @@ describe('saving', () => {
   })
 })
 
+describe('while a save is on its way', () => {
+  it('locks the fields, and still finishes and can save again afterwards', async () => {
+    let answer: (response: Response) => void = () => {}
+    const slow = new Promise<Response>((resolve) => (answer = resolve))
+    let first = true
+    const requests = serve(() => {
+      if (first) {
+        first = false
+        return slow as unknown as Response
+      }
+      return json(ingredient('Gin'), 201)
+    })
+    await openForm()
+    type('Namn', 'Vodka')
+    save()
+    await waitFor(() => expect(screen.getByLabelText('Namn')).toBeDisabled())
+    type('Namn', 'Vodka2') // ignored: a typed letter must not disturb the request on its way
+    answer(json(ingredient('Vodka'), 201))
+    expect(await screen.findByText('Sparat: Vodka')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByLabelText('Namn')).toHaveFocus())
+    type('Namn', 'Gin')
+    save()
+    expect(await screen.findByText('Sparat: Gin')).toBeInTheDocument()
+    expect(posts(requests)).toHaveLength(2)
+  })
+})
+
 describe('typing', () => {
   it('gives a specific hint for a space inside a number, and no error', async () => {
     const requests = serve(() => json(ingredient('x'), 201))
@@ -303,16 +330,27 @@ describe('errors', () => {
     let signedIn = true
     fakeApi({
       'GET /api/auth/me': () => (signedIn ? json(ME_WITH_VENUE) : apiError(401, 'not_signed_in')),
-      'GET /api/units': () => json(UNITS),
-      'GET /api/venues/v1/ingredients': () => json([]),
+      // Like the real API: once the session is gone, everything answers 401.
+      'GET /api/units': () => (signedIn ? json(UNITS) : apiError(401, 'not_signed_in')),
+      'GET /api/venues/v1/ingredients': () =>
+        signedIn ? json([]) : apiError(401, 'not_signed_in'),
       'POST /api/venues/v1/ingredients': () => {
         signedIn = false
         return apiError(401, 'not_signed_in')
       },
     })
-    await openForm()
-    type('Namn', 'Vodka')
+    const { client } = renderApp('/v/v1/ingredients')
+    fireEvent.change(await screen.findByLabelText('Namn'), { target: { value: 'Vodka' } })
     save()
     expect(await screen.findByLabelText('E-postadress')).toBeInTheDocument()
+    // The refused save also threw away what was fetched earlier: nothing but "who am I" holds
+    // data any more. (Pages still on screen may have asked again, and got nothing.)
+    await waitFor(() => {
+      const withData = client
+        .getQueryCache()
+        .getAll()
+        .filter((q) => q.queryKey[0] !== 'me' && q.state.data !== undefined)
+      expect(withData).toEqual([])
+    })
   })
 })
