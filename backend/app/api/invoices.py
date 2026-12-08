@@ -19,6 +19,7 @@ from pydantic import BaseModel
 from sqlalchemy import desc
 from sqlalchemy.exc import IntegrityError
 
+from app import match_memory
 from app.api.errors import ErrorResponse, error
 from app.api.ingredients import (
     Body,
@@ -811,6 +812,11 @@ def confirm_invoice(
     if totals_of_checked(checked).mismatch and not body.acknowledge_mismatch:
         raise error(422, "total_mismatch_not_acknowledged")
     invoice = save_invoice(scope, checked)
+    # Remember what these texts meant (a convenience, in its own step after the invoice is safe).
+    match_memory.remember(
+        scope,
+        [(c.text, c.kind, c.ingredient.id if c.ingredient else None) for c in checked.lines],
+    )
     return invoice_out(scope, invoice)
 
 

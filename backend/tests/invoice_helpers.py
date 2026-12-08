@@ -77,3 +77,13 @@ def row_counts(db) -> dict[str, int]:
         table.name: db.scalar(select(func.count()).select_from(text(table.name)))
         for table in Base.metadata.sorted_tables
     }
+
+
+def memory_url(venue, path="") -> str:
+    return f"/api/venues/{venue.id}/match-memory{path}"
+
+
+def suggest(venue, texts):
+    return venue.client.post(
+        invoices_url(venue, "/suggest"), json={"texts": texts}, headers=csrf(venue.me)
+    )
