@@ -98,6 +98,10 @@ Commit the changed files in `frontend/src/api/`. A back end test and CI fail if 
 
 **The Docker demo stack runs in development mode over plain http (`APP_ENV=development`, cookies without `Secure`) and is not for production.** A real deployment needs its own settings (see `docs/decisions/0008-unsafe-settings-are-refused.md`).
 
+## What works now (M2)
+
+You can sign in, create a venue, and add ingredients by hand: each has a unit family (liquid, weight or count) and a price history. A price is typed as packs and pack size ("24 × 33 cl för 312 kr") and the app works out the cost per litre, kilo or piece, **excluding moms**. You can add and delete prices, rename, archive and restore ingredients. Known limits: no conversion between weight and volume, and no invoice or recipe upload yet. A manual test list is in `docs/M2_CHECKLIST.md`. Decision notes are in `docs/decisions/` (0012 composite keys, 0014 price storage, 0015 units).
+
 ## Folder structure
 
 ```

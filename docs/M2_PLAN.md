@@ -1,6 +1,6 @@
 # M2 plan: ingredients, units, price history
 
-Status: **approved by the developer on 2026-12-04**, with the answers and changes in section 12. Work proceeds one step at a time (section 7), stopping after each.
+Status: **done on 2026-12-08** (M2.0 to M2.6). Approved by the developer on 2026-12-04, with the answers and changes in section 12. Work proceeds one step at a time (section 7), stopping after each.
 Everything below follows `CLAUDE.md` and `docs/PROJECT_PLAN.md`. Where I had to choose, I say so and give a recommendation; the choices that are yours are collected in section 9.
 
 **M2 is done when** (from the plan): ingredients can be added and edited by hand, unit families and conversions are tested, and price history is shown. I add: the "Carry into M2" items are done first, every new route has a "second venue gets 404" test, every new screen has Swedish and English text with loading, empty and error states, no money or quantity is ever a float, and `./scripts/check-all.sh` passes.
@@ -113,7 +113,7 @@ I stop at the end of every step for your review, run `./scripts/check-all.sh` an
 | **M2.3** | **API** (money and quantities are serialised with `format(x, "f")`, never `str()`, which can give exponent notation such as `1.000E-7`, from the M2.1 review): the routes in section 5, error codes, "second venue gets 404" tests, regenerated front-end types. | `/docs` page and `curl` with a cookie file in `/tmp`: create an ingredient, add prices, read the history, try another venue's id |
 | **M2.4** | **Front end: ingredient list and add** (states, i18n, tests). When the 2-decimal display string is `0.00` for a real price (a very cheap ingredient), the screens show the exact value or "less than 0.01", never a plain "0.00 kr" (from the M2.1 review). | In the browser: empty state, add an ingredient, see it in the list; language switch |
 | **M2.5** | **Front end: detail, price history, add/delete price, archive and restore**, the 401 rule, tests. Restoring an archived ingredient whose name is now taken by a live one gives `duplicate_ingredient_name` (409); the screen shows that message and offers a rename (API test in M2.3). | In the browser: add three prices on different dates, see the history, delete a mistaken one; sign out in another tab and see the app fall to the login page |
-| **M2.6** | **Hardening and write-up:** decision notes (composite keys, price storage and rounding, units), README, plan marked done, manual checklist. | `./scripts/check-all.sh`, CI green, short manual list |
+| **M2.6** (done) | **Hardening and write-up:** decision notes (composite keys, price storage and rounding, units), README, plan marked done, manual checklist. | `./scripts/check-all.sh`, CI green, short manual list in `docs/M2_CHECKLIST.md` |
 
 ## 8. New dependencies (for your approval)
 

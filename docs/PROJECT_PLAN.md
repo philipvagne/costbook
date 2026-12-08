@@ -80,6 +80,7 @@ Both imports (invoices, recipes) work the same way: **upload → AI draft → re
 
 ### Next
 Waste/trim yield, sub-recipes, weight↔volume conversion, price-change alerts, several suppliers per ingredient, Excel/CSV price-list import, stock counts, notes on competitor prices, more login providers (Apple, Microsoft), BankID.
+- Pant (deposit) is never part of an ingredient cost, in anything. A possible later option: a memo note on a price that is shown but never added to the cost.
 - Show the price date in the person's own format in the ingredient list (today it is the plain `2026-12-01`, in both languages). From the M2.4 review.
 
 ### Out of scope
@@ -141,7 +142,7 @@ How it behaves:
 - **The browser never holds login tokens in JavaScript-readable storage.** The API sets an HttpOnly, Secure, SameSite session cookie after login, and the Google redirect flow is handled by the API. State-changing requests also need a CSRF token header.
 
 ### Data model (sketch)
-`venues`, `users`, `login_identities` (google / email link per user), `login_tokens`, `ingredients` (unit family, base unit, `name_key`, `archived_at`), `ingredient_prices` (history: what was typed (price, packs, pack size, unit), cost per base unit, `effective_on`, `source` (manual now, invoice line from M3), `created_by`, soft `deleted_at`), `invoices`, `invoice_lines`, `match_memory` (invoice text → ingredient), `products` (name, portions, moms rate, optional menu price), `product_ingredients` (amount + unit), `import_batches` (what was uploaded and what the user accepted, for accuracy tracking). **Every table except users, identities and tokens carries `venue_id`.**
+`venues`, `users`, `login_identities` (google / email link per user), `login_tokens`, `ingredients` (name, `name_key`, unit family, `archived_at`), `ingredient_prices` (history: what was typed (price, packs, pack size, unit), `cost_per_base_unit`, `effective_on`, `source` (manual now, invoice line from M3), `created_by`, soft `deleted_at`; built in M2, see decisions 0012 and 0014), `invoices`, `invoice_lines`, `match_memory` (invoice text → ingredient), `products` (name, portions, moms rate, optional menu price), `product_ingredients` (amount + unit), `import_batches` (what was uploaded and what the user accepted, for accuracy tracking). **Every table except users, identities and tokens carries `venue_id`.**
 
 ### Invoice flow
 upload → validate type/size → extract (AI, structured output) → review screen (user fixes/matches/skips) → confirm → new `ingredient_prices` rows → product costs recompute.
@@ -172,7 +173,7 @@ Each milestone includes **both** the API and the screens, with Swedish and Engli
 |---|---|---|
 | M0 (**done**) | Repo, tooling, CI, Dockerfiles + Docker Compose (verified in CI), empty API + empty React app talking to each other, i18n set up, generated API types, secret scanning, CLAUDE.md | Starting the API and the front end locally (native PostgreSQL) shows a page that loads data from the API in both languages; CI is green and builds the Docker images; one test passes in each part |
 | M1 (**done**, 2026-12-04) | Login and venues | Google sign-in and email link both work, same-email accounts merge, tenant helper exists, isolation tests pass |
-| M2 | Ingredients, units, price history | Add/edit by hand, unit families and conversions tested, history shown |
+| M2 (**done**, 2026-12-08) | Ingredients, units, price history | Add/edit by hand, unit families and conversions tested, history shown |
 | M3 | Invoices | Manual line entry first, then upload + extraction (fake first, then real), shared review screen, match memory |
 | M4 | Products and costing | Manual product builder with portions, cost per portion, recompute on price change, "what changed" view |
 | M5 | Recipe import | Upload a recipe document/photo, review screen reused from M3, unknown ingredients flagged |
@@ -182,8 +183,13 @@ Each milestone includes **both** the API and the screens, with Swedish and Engli
 
 ### M4 checklist (collected as we go)
 - Archiving an ingredient that is used by a product must warn first (say which products use it, and what happens to their cost). M2 archives without a warning because nothing uses ingredients yet.
+- Per-ingredient conversions that the owner sets once ("1 lemon is about 120 g") and named portions ("a wedge is 1/8 lemon", which differs between kitchens). The app never guesses a number. Produce such as lemons is bought by the kilo or by the piece and used by the piece, half or wedge.
+
+### M5 checklist (collected as we go)
+- Add the kitchen measures `krm` = 1 ml, `tsk` = 5 ml and `msk` = 15 ml to the volume family. "Dussin" is not needed (a dozen is a pack of 12 pieces).
 
 ### M7 checklist (collected as we go)
+- The test of the 12 error codes uses a hand-written list; make it find the codes from the API instead, so a new code cannot be forgotten.
 - Make creating a venue (and other creates) safe to repeat after a dropped connection, so pressing Create again cannot make a duplicate (for example an idempotency key, or a unique name per user).
 - Hardening candidate: show which email a login link signs in as, before the Sign in button (needs a back end endpoint that reads a token without using it). Decided 2026-12-04 to leave out until before real customers.
 - Per-IP rate limit for login-link requests at the reverse proxy (replaces the removed global limit), plus a cap on venues per person (decisions/0009, M1_PLAN risks).
@@ -202,6 +208,11 @@ A database error during Google sign-in (inside the callback) must end on a frien
 ### M6: calculate-only price preview
 
 A small API endpoint that only calculates (no saving), so the price form can show "= 39.39 kr per litre" while typing without any money maths in the front end. Left out of M2 on purpose.
+
+### M6: smaller fixes
+
+- A refused add-price refetches the list and the detail page even for plain typos. Only `ingredient_archived` and `not_found` need the refresh.
+- A browser tab left open past midnight keeps yesterday as "today" in the forms (the Stockholm date is fixed when the page opens).
 
 ### M6: UI wording to review
 
@@ -236,6 +247,9 @@ The texts written so far are too formal for tired managers. Go through every str
 | Styling | Plain CSS Modules (decisions/0001) |
 | Licence | MIT (decisions/0002) |
 | Versions | Python 3.15, PostgreSQL 16 or newer (decisions/0003) |
+| Ingredient archive | One click, no question; M4 adds a warning when products use it (decisions/0013) |
+| Price storage | Typed values and cost per base unit, strict input (decisions/0014) |
+| Units | Three families, convert only inside one (decisions/0015) |
 
 ### Still open (and when to decide)
 | Decision | Decide at |

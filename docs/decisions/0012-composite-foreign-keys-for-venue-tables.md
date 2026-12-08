@@ -18,3 +18,5 @@
 - The "venue never changes" check runs on changes made through Python objects (the `venue_id` column loads its old value when set, so it also works on expired rows, for example right after a commit). A hand-written bulk `UPDATE ... SET venue_id` bypasses it, so such statements must never touch `venue_id`.
 - A composite foreign key whose referencing column can be NULL skips the check for that row (PostgreSQL's default matching). So every column that points at another venue table is `NOT NULL`.
 - The guard checks the shape of each foreign key (exactly two columns, `venue_id` paired with `venue_id`, the other pair pointing at `id`). PostgreSQL itself refuses a foreign key to columns without a unique constraint.
+
+**How M2 used it (2026-12-08):** `ingredient_prices` points at `ingredients(venue_id, id)` with its own `venue_id`. A test inserts a price for another venue's ingredient and expects the database to refuse it, and the guard test walks every table. `created_by` is the one reference that is not composite (it points at `users`, which has no `venue_id`) and is `ON DELETE SET NULL`.
