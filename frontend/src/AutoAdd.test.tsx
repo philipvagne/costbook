@@ -183,6 +183,9 @@ describe('the review screen with the setting on', () => {
     })
     await openAndFill('Sirap')
     expect(screen.getByText('Skapas när du sparar: "Sirap"')).toBeInTheDocument()
+    // the line already says it will be made: no "Skapa ... som ny ingrediens" block
+    expect(screen.queryByRole('button', { name: /som ny ingrediens/ })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Namn på den nya ingrediensen')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Spara faktura' })).toBeEnabled()
     // what Save will make, as the API worked it out, is shown before Save
     expect(await screen.findByText('Sirap (Vätska), rad 1', {}, SLOW)).toBeInTheDocument()
@@ -226,6 +229,7 @@ describe('the review screen with the setting on', () => {
     expect(screen.getByRole('button', { name: 'Spara faktura' })).toBeDisabled()
     expect(screen.getByText(/arkiverad ingrediens som heter "Gammal"/)).toBeInTheDocument()
     expect(screen.queryByText(/Skapas när du sparar/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /som ny ingrediens/ })).not.toBeInTheDocument()
     await act(async () => await new Promise((resolve) => setTimeout(resolve, 800)))
     expect(sent(requests, `POST ${BASE}/check`)).toHaveLength(0)
   })
@@ -236,6 +240,10 @@ describe('the review screen with the setting on', () => {
     expect(screen.getByRole('button', { name: 'Spara faktura' })).toBeDisabled()
     expect(screen.queryByText(/Skapas när du sparar/)).not.toBeInTheDocument()
     expect(screen.getByText(/rad 1: välj en ingrediens/)).toBeInTheDocument()
+    // with the setting off the quick-add button is there, as before
+    expect(
+      screen.getByRole('button', { name: 'Skapa "Sirap" som ny ingrediens' }),
+    ).toBeInTheDocument()
   })
 
   it('says so on the screen when the invoice would make more than 30 new ingredients', async () => {

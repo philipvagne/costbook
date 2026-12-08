@@ -402,9 +402,10 @@ export default function InvoiceReview({
     if (archived) {
       return <p role="status">{t('invoices.review.quick.archived', { name: archived.name })}</p>
     }
+    // With the setting on the line is made when the invoice is saved, so no button is needed.
+    if (willBeMade) return <p role="status">{t('invoices.review.autoNote', { name: text })}</p>
     return (
       <>
-        {willBeMade && <p role="status">{t('invoices.review.autoNote', { name: text })}</p>}
         <NewIngredientInline
           key={text}
           suggestedName={text}
