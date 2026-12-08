@@ -103,7 +103,8 @@ export const activeOthers = (others: OtherValues[]) =>
 
 // What "the same name" means: the same rule as the API's name_key (Unicode NFC, extra spaces
 // dropped, capital letters ignored), so å/ä/ö and double spaces never cause a miss here that
-// the API would not make.
+// the API would not make. (Not identical to Python's casefold for rare letters such as the
+// Greek final sigma; the worst case is a create button the API answers with "already exists".)
 export function nameKey(text: string): string {
   const cleaned = text.normalize('NFC').split(/\s+/).filter(Boolean).join(' ')
   return cleaned.toLowerCase().replace(/ß/g, 'ss').normalize('NFC')

@@ -57,6 +57,7 @@ export default function NewIngredientInline({
           type="text"
           autoComplete="off"
           value={name}
+          maxLength={100} // the API's limit for a name
           aria-describedby={`${id}-hint`}
           disabled={busy}
           onChange={(event) => {

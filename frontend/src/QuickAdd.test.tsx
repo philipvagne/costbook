@@ -171,13 +171,46 @@ describe('quick-add of an ingredient from an invoice line', () => {
   })
 
   it('links other lines typed with the same name by themselves', async () => {
-    serve()
+    const requests = serve()
     await open()
     fireEvent.click(screen.getByRole('button', { name: 'Lägg till rad' }))
+    typeIn(screen.getByLabelText('Leverantör'), 'Grossisten')
+    for (const n of [1, 2]) {
+      typeIn(group(`Rad ${n}`).getByLabelText('Antal förpackningar'), '6')
+      typeIn(group(`Rad ${n}`).getByLabelText('Storlek per förpackning'), '1')
+      typeIn(group(`Rad ${n}`).getByLabelText(/Radens belopp/), '50')
+    }
     leaveWith('Sirap', 1)
     leaveWith('sirap', 2)
-    fireEvent.click(screen.getAllByRole('button', { name: /Skapa "sirap"|Skapa "Sirap"/ })[0])
+    fireEvent.click(
+      within(
+        group('Rad 1').getByLabelText('Namn på den nya ingrediensen').closest('div')!
+          .parentElement!,
+      ).getByRole('button'),
+    )
     await waitFor(() => expect(queryCreate()).not.toBeInTheDocument())
+    expect(created(requests)).toHaveLength(1)
+    await waitFor(
+      () => expect(requests.filter((r) => r.url.endsWith('/invoices/check'))).not.toHaveLength(0),
+      SLOW,
+    )
+    const body = await requests
+      .filter((r) => r.url.endsWith('/invoices/check'))
+      .at(-1)!
+      .json()
+    expect(body.lines.map((l: { ingredient_id: string }) => l.ingredient_id)).toEqual([
+      'new-Sirap',
+      'new-Sirap',
+    ])
+  })
+
+  it('does not save the invoice when Enter is pressed in the name box', async () => {
+    const requests = serve({ [`POST ${BASE}`]: () => json({ id: 'x' }, 201) })
+    await open()
+    leaveWith('Sirap')
+    fireEvent.keyDown(screen.getByLabelText('Namn på den nya ingrediensen'), { key: 'Enter' })
+    await waitFor(() => expect(created(requests)).toHaveLength(1))
+    expect(requests.filter((r) => r.method === 'POST' && r.url.endsWith(BASE))).toHaveLength(0)
   })
 
   it('says it in a friendly way when the name exists, and creates nothing twice', async () => {
