@@ -1,8 +1,15 @@
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router-dom'
 import { useState } from 'react'
-import { useAddPrice, useDeletePrice, useIngredient, useUnits } from '../api/ingredients'
+import {
+  useAddPrice,
+  useChangeIngredient,
+  useDeletePrice,
+  useIngredient,
+  useUnits,
+} from '../api/ingredients'
 import AddPriceForm from '../components/AddPriceForm'
+import IngredientHeader from '../components/IngredientHeader'
 import LoadError from '../components/LoadError'
 import PriceHistory from '../components/PriceHistory'
 import { stockholmToday } from '../lib/format'
@@ -17,6 +24,7 @@ export default function IngredientDetailPage() {
   const ingredient = useIngredient(venueId, ingredientId)
   const units = useUnits()
   const addPrice = useAddPrice(venueId, ingredientId)
+  const change = useChangeIngredient(venueId, ingredientId)
   const removePrice = useDeletePrice(venueId, ingredientId)
   const [today] = useState(() => stockholmToday()) // fixed while the page is open
 
@@ -43,11 +51,7 @@ export default function IngredientDetailPage() {
       <p>
         <Link to={back}>{t('ingredients.backToList')}</Link>
       </p>
-      <h2>
-        {data.name}
-        {data.archived && <span> ({t('ingredients.archivedTag')})</span>}
-      </h2>
-      <p>{t(`ingredients.kind.${data.unit_family}`)}</p>
+      <IngredientHeader key={data.id} ingredient={data} change={change} />
       <p>
         <strong>{t('ingredients.nowLabel')}: </strong>
         {data.current_price

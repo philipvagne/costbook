@@ -136,6 +136,15 @@
     "deleteYes": "Ja, ta bort",
     "cancel": "Avbryt",
     "deleting": "Tar bort …",
-    "deleted": "Priset är borttaget."
+    "deleted": "Priset är borttaget.",
+    "rename": "Byt namn",
+    "renameAndRestore": "Byt namn och återställ",
+    "renamed": "Namnet är sparat.",
+    "archive": "Arkivera",
+    "restore": "Återställ",
+    "archivedNote": "Den här ingrediensen är arkiverad. Den syns inte i listan och går inte att sätta pris på.",
+    "archivedDone": "Ingrediensen är arkiverad.",
+    "restoredDone": "Ingrediensen är återställd.",
+    "renameSave": "Spara namn"
   }
 }

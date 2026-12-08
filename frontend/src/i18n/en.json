@@ -136,6 +136,15 @@
     "deleteYes": "Yes, delete",
     "cancel": "Cancel",
     "deleting": "Deleting …",
-    "deleted": "The price is deleted."
+    "deleted": "The price is deleted.",
+    "rename": "Rename",
+    "renameAndRestore": "Rename and restore",
+    "renamed": "The name is saved.",
+    "archive": "Archive",
+    "restore": "Restore",
+    "archivedNote": "This ingredient is archived. It is hidden from the list and can't get new prices.",
+    "archivedDone": "The ingredient is archived.",
+    "restoredDone": "The ingredient is restored.",
+    "renameSave": "Save name"
   }
 }
