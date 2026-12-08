@@ -220,3 +220,75 @@ def _require_decimal(value: object) -> None:
         raise TypeError(f"expected a Decimal, got {type(value).__name__}")
     if not value.is_finite():
         raise InvalidAmount("not a finite number")
+
+
+# ---- Pack text at the end of an invoice description (docs/M3_PLAN.md section 7) ----------------
+
+
+class PackText(NamedTuple):
+    packs: int  # packs in one outer package ("24" in 24x33cl)
+    size: Decimal  # the size of one pack ("33")
+    unit: str  # "cl"; a count pack ("FP 12") is 1 piece
+    container: str | None  # printed code such as "BRK" or "FAT"; kept as text, never used in maths
+
+
+_SIZE_UNITS = "|".join(sorted((u for u in UNITS if u != "piece"), key=len, reverse=True))
+# "24x33cl BRK", "6 x 70 cl", "1x30L FAT": the text must start at the beginning of the description
+# or after a space, so an x inside a word or inside a number ("1,5x2l") never matches.
+_PACK_X = re.compile(
+    rf"(?<!\S)([0-9]{{1,5}})\s*[xX×]\s*([0-9]+(?:[.,][0-9]+)?)\s*({_SIZE_UNITS})"
+    r"(?:\s+((?-i:[A-ZÅÄÖ]{2,5})))?(?!\S)",
+    re.IGNORECASE,
+)
+_PACK_FP = re.compile(r"(?<!\S)FP\s+([0-9]{1,5})(?!\S)", re.IGNORECASE)
+
+
+def _find_pack_text(description: str) -> tuple[int, PackText] | None:
+    """Where the pack text starts and what it says, or nothing when it is not certain."""
+    if not isinstance(description, str):
+        return None
+    text = description.strip()
+    found = list(_PACK_X.finditer(text)) + list(_PACK_FP.finditer(text))
+    if len(found) != 1:  # none, or two pack patterns: never choose
+        return None
+    match = found[0]
+    if match.end() != len(text):  # the pack text belongs at the END of the description
+        return None
+    if match.re is _PACK_FP:
+        packs, size, unit, container = int(match.group(1)), Decimal(1), "piece", None
+    else:
+        size_text = match.group(2)
+        fraction = re.split(r"[.,]", size_text)[1:]
+        if fraction and len(fraction[0]) == 3:  # 1.500 could be 1,5 or one thousand five hundred
+            return None
+        try:
+            size = parse_amount(size_text)
+        except InvalidAmount:
+            return None
+        packs, unit, container = int(match.group(1)), match.group(3).lower(), match.group(4)
+        if size <= 0 or size > MAX_PACK_SIZE:
+            return None
+    if packs < 1 or packs > MAX_PACKS:
+        return None
+    return match.start(), PackText(packs, size, unit, container.upper() if container else None)
+
+
+def parse_pack_text(description: str) -> PackText | None:
+    """Read the pack text at the END of a description, or return None when not sure.
+
+    "24x33cl BRK" is 24 packs of 33 cl, container BRK. "FP 12" is 12 pieces. Never half an
+    answer, never a guess: a bare "70cl", two patterns, an unknown unit, 0, a huge count, a size
+    like "1.500", or a pack text in the middle of the description all give None.
+    """
+    found = _find_pack_text(description)
+    return found[1] if found else None
+
+
+def strip_pack_text(description: str) -> str:
+    """The description without its pack text ("Cola 24x33cl BRK" -> "Cola"); with no sure pack
+    text the description is returned as it is (only trimmed)."""
+    text = description.strip() if isinstance(description, str) else ""
+    found = _find_pack_text(text)
+    if found is None:
+        return text
+    return text[: found[0]].rstrip(" ,;:-–/").strip()
