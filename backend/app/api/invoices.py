@@ -7,15 +7,19 @@ sums, differences and per-line prices worked out here.
 """
 
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
-from datetime import date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import NamedTuple
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
+from sqlalchemy import desc
+from sqlalchemy.exc import IntegrityError
 
-from app.api.errors import ErrorResponse
+from app.api.errors import ErrorResponse, error
 from app.api.ingredients import (
     Body,
     DisplayPriceOut,
@@ -40,7 +44,11 @@ from app.models import (
     MAX_INVOICE_NUMBER_LENGTH,
     MAX_LINE_TEXT_LENGTH,
     MAX_SUPPLIER_LENGTH,
+    PRICE_SOURCE_INVOICE,
     Ingredient,
+    IngredientPrice,
+    Invoice,
+    InvoiceLine,
 )
 from app.names import clean_name
 from app.tenancy import VenueScope
@@ -563,3 +571,298 @@ def check_a_draft(
     if totals.moms_difference:
         warnings.append(WarningOut(code="moms_differs", line=None))
     return CheckOut(**totals_out(totals), lines=lines, warnings=warnings)
+
+
+# --- Saving ---------------------------------------------------------------------------------
+
+
+@contextmanager
+def duplicate_invoice_is_409(scope: VenueScope) -> Iterator[None]:
+    """The database's unique index is what really stops the same invoice (same supplier and
+    number) being saved twice, even when two requests arrive at the same moment. Only its
+    refusal becomes a 409; any other database error is raised again."""
+    try:
+        yield
+    except IntegrityError as problem:
+        scope.rollback()
+        diagnostics = getattr(problem.orig, "diag", None)
+        if getattr(diagnostics, "constraint_name", None) == DUPLICATE_CONSTRAINT:
+            raise error(409, "duplicate_invoice") from None
+        raise
+
+
+def new_invoice_price(
+    scope: VenueScope, line: CheckedLine, line_id: uuid.UUID, invoice_date: date, made_at: datetime
+) -> IngredientPrice:
+    """The price an ingredient line makes: stored exactly like a typed one (same fields, same
+    cost), with source "invoice" and a pointer to its line. `made_at` rises with the line
+    number, so of two lines for one ingredient the LATER line is the current price (a plain
+    now() is the same for every row of one transaction and would tie)."""
+    assert line.ingredient is not None and line.net is not None and line.cost is not None
+    assert line.packs is not None and line.pack_size is not None and line.pack_unit is not None
+    row = IngredientPrice(
+        ingredient_id=line.ingredient.id,
+        price=line.net,
+        packs=line.packs,
+        pack_size=line.pack_size,
+        pack_unit=line.pack_unit,
+        cost_per_base_unit=line.cost,
+        effective_on=invoice_date,
+        source=PRICE_SOURCE_INVOICE,
+        invoice_line_id=line_id,
+        created_by=scope.user_id,
+        created_at=made_at,
+    )
+    scope.add(row)
+    return row
+
+
+def save_invoice(scope: VenueScope, checked: CheckedInvoice) -> Invoice:
+    """Everything in ONE transaction: the invoice, its lines, a price for every ingredient
+    line. Nothing is kept unless all of it works."""
+    base = datetime.now(UTC)
+    try:
+        with duplicate_invoice_is_409(scope):
+            invoice = Invoice(
+                supplier_name=checked.supplier_name,
+                invoice_number=checked.invoice_number,
+                invoice_date=checked.invoice_date,
+                total_ex_moms=checked.total_ex_moms,
+                moms_total=checked.moms_total,
+                rounding=checked.rounding,
+                total_to_pay=checked.total_to_pay,
+                created_by=scope.user_id,
+            )
+            scope.add(invoice)
+            scope.flush()  # the unique supplier + number is checked here; gives the invoice its id
+            line_ids: dict[int, uuid.UUID] = {}
+            for c in checked.lines:
+                line_ids[c.number] = uuid.uuid4()
+                scope.add(
+                    InvoiceLine(
+                        id=line_ids[c.number],
+                        invoice_id=invoice.id,
+                        position=c.number,
+                        kind=c.kind,
+                        text=c.text,
+                        packs=c.packs,
+                        pack_size=c.pack_size,
+                        pack_unit=c.pack_unit,
+                        line_total=c.total,
+                        moms_rate=c.moms_rate,
+                        ingredient_id=c.ingredient.id if c.ingredient else None,
+                        applies_to_line_id=(
+                            line_ids[c.discount_for_line] if c.discount_for_line else None
+                        ),
+                    )
+                )
+            scope.flush()
+            for c in checked.lines:
+                if c.kind == "ingredient":
+                    made_at = base + timedelta(microseconds=c.number)
+                    new_invoice_price(scope, c, line_ids[c.number], checked.invoice_date, made_at)
+            scope.flush()
+        scope.commit()
+    except Exception:
+        scope.rollback()  # whatever went wrong, nothing of this invoice stays
+        raise
+    return invoice
+
+
+# --- Reading --------------------------------------------------------------------------------
+
+
+def find_invoice(scope: VenueScope, invoice_id: uuid.UUID, *, deleted_ok: bool = False) -> Invoice:
+    """One of THIS venue's invoices. Another venue's id gets the same 404 as an unknown one,
+    and so does a deleted invoice (unless the caller is deleting it again)."""
+    found = scope.get(Invoice, invoice_id)
+    if found is None or (found.deleted_at is not None and not deleted_ok):
+        raise error(404, "not_found")
+    return found
+
+
+def _optional(value: Decimal | None) -> str | None:
+    return None if value is None else number(value)
+
+
+def invoice_out(scope: VenueScope, invoice: Invoice) -> InvoiceOut:
+    lines = scope.scalars(
+        scope.select(InvoiceLine, InvoiceLine.invoice_id == invoice.id).order_by(
+            InvoiceLine.position
+        )
+    )
+    ingredient_ids = {line.ingredient_id for line in lines if line.ingredient_id}
+    ingredients = (
+        {
+            i.id: i
+            for i in scope.scalars(scope.select(Ingredient, Ingredient.id.in_(ingredient_ids)))
+        }
+        if ingredient_ids
+        else {}
+    )
+    prices = scope.scalars(
+        scope.select(IngredientPrice, IngredientPrice.invoice_line_id.in_([x.id for x in lines]))
+    )
+    price_of = {price.invoice_line_id: price for price in prices}
+    position_of = {line.id: line.position for line in lines}
+    totals = totals_of(
+        [line.line_total for line in lines],
+        [MomsLine(line.line_total, line.moms_rate) for line in lines],
+        invoice.total_ex_moms,
+        invoice.moms_total,
+        invoice.rounding,
+        invoice.total_to_pay,
+    )
+    out_lines = []
+    for line in lines:
+        price = price_of.get(line.id)
+        ingredient = ingredients.get(line.ingredient_id) if line.ingredient_id else None
+        shown = (
+            display_price(price.cost_per_base_unit, ingredient.unit_family)
+            if (price and ingredient)
+            else None
+        )
+        out_lines.append(
+            LineOut(
+                id=line.id,
+                position=line.position,
+                kind=line.kind,
+                text=line.text,
+                line_total=number(line.line_total),
+                packs=None if line.packs is None else str(line.packs),
+                pack_size=_optional(line.pack_size),
+                pack_unit=line.pack_unit,
+                moms_rate=_optional(line.moms_rate),
+                ingredient=IngredientRefOut(
+                    id=ingredient.id,
+                    name=ingredient.name,
+                    archived=ingredient.archived_at is not None,
+                )
+                if ingredient
+                else None,
+                discount_for_line=position_of.get(line.applies_to_line_id)
+                if line.applies_to_line_id
+                else None,
+                price=LinePriceOut(
+                    id=price.id,
+                    price_paid=number(price.price),
+                    shown=DisplayPriceOut(
+                        unit=shown.unit, exact=shown.exact, rounded=shown.rounded
+                    ),
+                    removed=price.deleted_at is not None,
+                )
+                if price and shown
+                else None,
+            )
+        )
+    return InvoiceOut(
+        **totals_out(totals),
+        id=invoice.id,
+        supplier_name=invoice.supplier_name,
+        invoice_number=invoice.invoice_number,
+        invoice_date=invoice.invoice_date,
+        total_ex_moms=number(invoice.total_ex_moms),
+        moms_total=_optional(invoice.moms_total),
+        rounding=_optional(invoice.rounding),
+        total_to_pay=_optional(invoice.total_to_pay),
+        created_at=invoice.created_at,
+        lines=out_lines,
+    )
+
+
+# --- Routes ---------------------------------------------------------------------------------
+
+
+@router.post(
+    "",
+    status_code=201,
+    response_model=InvoiceOut,
+    responses={**ERRORS, 409: {"model": ErrorResponse}},
+)
+def confirm_invoice(
+    body: InvoiceConfirm,
+    scope: VenueScope = Depends(venue_scope),
+    today: date = Depends(get_today),
+) -> InvoiceOut:
+    """Save a checked invoice and the prices of its ingredient lines, all or nothing. Every
+    problem is reported at once (422 invalid_invoice). If the lines and the header total do not
+    add up, `acknowledge_mismatch` must be true: the person has seen the difference."""
+    checked = check_invoice(scope, body, today)
+    if totals_of_checked(checked).mismatch and not body.acknowledge_mismatch:
+        raise error(422, "total_mismatch_not_acknowledged")
+    invoice = save_invoice(scope, checked)
+    return invoice_out(scope, invoice)
+
+
+@router.get(
+    "", response_model=list[InvoiceSummaryOut], responses={401: ERRORS[401], 404: ERRORS[404]}
+)
+def list_invoices(scope: VenueScope = Depends(venue_scope)) -> list[InvoiceSummaryOut]:
+    """The venue's newest invoices (at most 200), newest date first. Deleted ones are not listed."""
+    invoices = scope.scalars(
+        scope.select(Invoice, Invoice.deleted_at.is_(None))
+        .order_by(desc(Invoice.invoice_date), desc(Invoice.created_at), desc(Invoice.id))
+        .limit(LIST_LIMIT)
+    )
+    totals: dict[uuid.UUID, list[Decimal]] = {i.id: [] for i in invoices}
+    if invoices:
+        for line in scope.scalars(
+            scope.select(InvoiceLine, InvoiceLine.invoice_id.in_(list(totals)))
+        ):
+            totals[line.invoice_id].append(line.line_total)
+    summaries = []
+    for invoice in invoices:
+        checked = check_totals(
+            totals[invoice.id], [], invoice.total_ex_moms, invoice.moms_total,
+            invoice.rounding, invoice.total_to_pay,
+        )  # fmt: skip
+        summaries.append(
+            InvoiceSummaryOut(
+                id=invoice.id,
+                supplier_name=invoice.supplier_name,
+                invoice_number=invoice.invoice_number,
+                invoice_date=invoice.invoice_date,
+                total_ex_moms=number(invoice.total_ex_moms),
+                line_count=len(totals[invoice.id]),
+                mismatch=checked.mismatch,
+                created_at=invoice.created_at,
+            )
+        )
+    return summaries
+
+
+@router.get(
+    "/{invoice_id}", response_model=InvoiceOut, responses={401: ERRORS[401], 404: ERRORS[404]}
+)
+def get_invoice(invoice_id: uuid.UUID, scope: VenueScope = Depends(venue_scope)) -> InvoiceOut:
+    """One invoice with its lines, and for each ingredient line the price it made."""
+    return invoice_out(scope, find_invoice(scope, invoice_id))
+
+
+@router.delete(
+    "/{invoice_id}",
+    status_code=204,
+    responses={401: ERRORS[401], 404: ERRORS[404]},
+)
+def delete_invoice(invoice_id: uuid.UUID, scope: VenueScope = Depends(venue_scope)) -> None:
+    """Undo a mistaken invoice: it is hidden (deleted_at) and every price it made is hidden too,
+    in one transaction. Nothing is removed from the database. Deleting again is fine."""
+    invoice = find_invoice(scope, invoice_id, deleted_ok=True)
+    if invoice.deleted_at is not None:
+        return
+    now = datetime.now(UTC)
+    line_ids = [
+        line.id
+        for line in scope.scalars(scope.select(InvoiceLine, InvoiceLine.invoice_id == invoice.id))
+    ]
+    invoice.deleted_at = now
+    if line_ids:
+        for price in scope.scalars(
+            scope.select(
+                IngredientPrice,
+                IngredientPrice.invoice_line_id.in_(line_ids),
+                IngredientPrice.deleted_at.is_(None),
+            )
+        ):
+            price.deleted_at = now
+    scope.commit()

@@ -258,6 +258,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/venues/{venue_id}/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Invoices
+         * @description The venue's newest invoices (at most 200), newest date first. Deleted ones are not listed.
+         */
+        get: operations["list_invoices_api_venues__venue_id__invoices_get"];
+        put?: never;
+        /**
+         * Confirm Invoice
+         * @description Save a checked invoice and the prices of its ingredient lines, all or nothing. Every
+         *     problem is reported at once (422 invalid_invoice). If the lines and the header total do not
+         *     add up, `acknowledge_mismatch` must be true: the person has seen the difference.
+         */
+        post: operations["confirm_invoice_api_venues__venue_id__invoices_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/venues/{venue_id}/invoices/check": {
         parameters: {
             query?: never;
@@ -275,6 +301,31 @@ export interface paths {
          */
         post: operations["check_a_draft_api_venues__venue_id__invoices_check_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/venues/{venue_id}/invoices/{invoice_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Invoice
+         * @description One invoice with its lines, and for each ingredient line the price it made.
+         */
+        get: operations["get_invoice_api_venues__venue_id__invoices__invoice_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete Invoice
+         * @description Undo a mistaken invoice: it is hidden (deleted_at) and every price it made is hidden too,
+         *     in one transaction. Nothing is removed from the database. Deleting again is fine.
+         */
+        delete: operations["delete_invoice_api_venues__venue_id__invoices__invoice_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -404,6 +455,42 @@ export interface components {
             /** Name */
             name?: string | null;
         };
+        /** IngredientRefOut */
+        IngredientRefOut: {
+            /** Archived */
+            archived: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** InvoiceConfirm */
+        InvoiceConfirm: {
+            /**
+             * Acknowledge Mismatch
+             * @default false
+             */
+            acknowledge_mismatch: boolean;
+            /** Invoice Date */
+            invoice_date: string;
+            /** Invoice Number */
+            invoice_number?: string | null;
+            /** Lines */
+            lines: components["schemas"]["LineIn"][];
+            /** Moms Total */
+            moms_total?: string | null;
+            /** Rounding */
+            rounding?: string | null;
+            /** Supplier Name */
+            supplier_name: string;
+            /** Total Ex Moms */
+            total_ex_moms: string;
+            /** Total To Pay */
+            total_to_pay?: string | null;
+        };
         /** InvoiceErrorResponse */
         InvoiceErrorResponse: {
             detail: components["schemas"]["InvoiceProblems"];
@@ -427,12 +514,84 @@ export interface components {
             /** Total To Pay */
             total_to_pay?: string | null;
         };
+        /** InvoiceOut */
+        InvoiceOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Difference */
+            difference: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Invoice Date
+             * Format: date
+             */
+            invoice_date: string;
+            /** Invoice Number */
+            invoice_number: string | null;
+            /** Lines */
+            lines: components["schemas"]["LineOut"][];
+            /** Lines Sum */
+            lines_sum: string;
+            /** Mismatch */
+            mismatch: boolean;
+            /** Moms Difference */
+            moms_difference: string | null;
+            /** Moms From Lines */
+            moms_from_lines: string | null;
+            /** Moms Total */
+            moms_total: string | null;
+            /** Rounding */
+            rounding: string | null;
+            /** Supplier Name */
+            supplier_name: string;
+            /** To Pay Difference */
+            to_pay_difference: string | null;
+            /** Total Ex Moms */
+            total_ex_moms: string;
+            /** Total To Pay */
+            total_to_pay: string | null;
+        };
         /** InvoiceProblems */
         InvoiceProblems: {
             /** Code */
             code: string;
             /** Problems */
             problems: components["schemas"]["ProblemOut"][];
+        };
+        /** InvoiceSummaryOut */
+        InvoiceSummaryOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Invoice Date
+             * Format: date
+             */
+            invoice_date: string;
+            /** Invoice Number */
+            invoice_number: string | null;
+            /** Line Count */
+            line_count: number;
+            /** Mismatch */
+            mismatch: boolean;
+            /** Supplier Name */
+            supplier_name: string;
+            /** Total Ex Moms */
+            total_ex_moms: string;
         };
         /** LineCheckOut */
         LineCheckOut: {
@@ -467,6 +626,47 @@ export interface components {
             packs?: string | null;
             /** Text */
             text: string;
+        };
+        /** LineOut */
+        LineOut: {
+            /** Discount For Line */
+            discount_for_line: number | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            ingredient: components["schemas"]["IngredientRefOut"] | null;
+            /** Kind */
+            kind: string;
+            /** Line Total */
+            line_total: string;
+            /** Moms Rate */
+            moms_rate: string | null;
+            /** Pack Size */
+            pack_size: string | null;
+            /** Pack Unit */
+            pack_unit: string | null;
+            /** Packs */
+            packs: string | null;
+            /** Position */
+            position: number;
+            price: components["schemas"]["LinePriceOut"] | null;
+            /** Text */
+            text: string;
+        };
+        /** LinePriceOut */
+        LinePriceOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Price Paid */
+            price_paid: string;
+            /** Removed */
+            removed: boolean;
+            shown: components["schemas"]["DisplayPriceOut"];
         };
         /** Me */
         Me: {
@@ -1279,6 +1479,117 @@ export interface operations {
             };
         };
     };
+    list_invoices_api_venues__venue_id__invoices_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                venue_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceSummaryOut"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    confirm_invoice_api_venues__venue_id__invoices_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                venue_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvoiceConfirm"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceErrorResponse"];
+                };
+            };
+        };
+    };
     check_a_draft_api_venues__venue_id__invoices_check_post: {
         parameters: {
             query?: never;
@@ -1328,6 +1639,104 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InvoiceErrorResponse"];
+                };
+            };
+        };
+    };
+    get_invoice_api_venues__venue_id__invoices__invoice_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invoice_id: string;
+                venue_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_invoice_api_venues__venue_id__invoices__invoice_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invoice_id: string;
+                venue_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
