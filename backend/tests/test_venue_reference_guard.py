@@ -50,6 +50,10 @@ ALLOWED_NULLABLE_POINTERS = {
         "only an ingredient made from an invoice points at that invoice",
         "ck_ingredients_invoice_iff_source",
     ),
+    ("import_batches", "invoice_id"): (
+        "only an upload that a person confirmed points at the invoice it became",
+        "ck_import_batches_invoice_only_when_confirmed",
+    ),
     ("ingredient_prices", "invoice_line_id"): (
         "only a price that came from an invoice points at an invoice line",
         "ck_ingredient_prices_invoice_line_iff_invoice",

@@ -9,6 +9,7 @@ from sqlalchemy import (
     ForeignKey,
     ForeignKeyConstraint,
     Index,
+    Integer,
     Numeric,
     String,
     UniqueConstraint,
@@ -17,6 +18,7 @@ from sqlalchemy import (
     func,
     text,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship, validates
 
 from app.db import Base
@@ -497,3 +499,49 @@ class MatchMemory(VenueOwned, Base):
     kind: Mapped[str]
     ingredient_id: Mapped[uuid.UUID | None]  # set only when kind is "ingredient"
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ImportBatch(VenueOwned, Base):
+    """One uploaded document that was read by an extractor (M3.5): what it proposed and, once a
+    person confirmed an invoice from it, what was accepted. The accuracy record: comparing the
+    two shows which fields people had to correct. It holds NO file and NO image, only the
+    extracted text and numbers. A row is made BEFORE the extractor is called, so every attempt
+    counts towards the daily cap, also one that failed (then proposed stays empty).
+    Unconfirmed batches are deleted after 7 days (done by the next upload)."""
+
+    __tablename__ = "import_batches"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["venue_id", "invoice_id"],
+            ["invoices.venue_id", "invoices.id"],
+            name="fk_import_batches_venue_id_invoices",
+        ),
+        CheckConstraint("kind IN ('invoice')", name="kind_valid"),
+        CheckConstraint(
+            "(accepted IS NULL) = (confirmed_at IS NULL)", name="accepted_iff_confirmed"
+        ),
+        # invoice_id may be empty, so it is on the allow-list in
+        # tests/test_venue_reference_guard.py; this CHECK says when it may be set.
+        CheckConstraint(
+            "invoice_id IS NULL OR confirmed_at IS NOT NULL", name="invoice_only_when_confirmed"
+        ),
+        CheckConstraint(
+            "(tokens_in IS NULL OR tokens_in >= 0) AND (tokens_out IS NULL OR tokens_out >= 0)",
+            name="tokens_not_negative",
+        ),
+        Index("ix_import_batches_venue_id_created_at", "venue_id", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    kind: Mapped[str]  # "invoice" now, "recipe" in M5
+    extractor: Mapped[str]  # name and model, so results can be compared later
+    created_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL")
+    )
+    created_at: Mapped[datetime] = created_at_column()
+    proposed: Mapped[dict | None] = mapped_column(JSONB)
+    accepted: Mapped[dict | None] = mapped_column(JSONB)
+    invoice_id: Mapped[uuid.UUID | None]
+    tokens_in: Mapped[int | None] = mapped_column(Integer)
+    tokens_out: Mapped[int | None] = mapped_column(Integer)
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
