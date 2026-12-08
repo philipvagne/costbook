@@ -436,6 +436,38 @@ describe('the review screen, typed by hand', () => {
     expect(sessionStorage.length).toBe(0)
   })
 
+  it('never saves on Enter in a text box; only the Save button saves', async () => {
+    const requests = serve({
+      [`POST ${BASE}/check`]: () => json(CHECKED),
+      [`POST ${BASE}`]: () => json(invoiceOut(), 201),
+    })
+    renderApp('/v/v1/invoices/new')
+    await fillOneLine() // a complete, valid invoice: Save is possible
+    type('Pant för raden (kr)', '96')
+    click('Lägg till övrig rad')
+    const other = group('Övrig rad 1')
+    fireEvent.change(other.getByLabelText('Text på raden'), { target: { value: 'Frakt' } })
+    fireEvent.change(other.getByLabelText(/Radens belopp/), { target: { value: '50' } })
+    expect(screen.getByRole('button', { name: 'Spara faktura' })).toBeEnabled()
+    const boxes = [
+      screen.getByLabelText('Leverantör'),
+      group('Rad 1').getByLabelText(/Radens belopp/),
+      screen.getByLabelText('Pant för raden (kr)'),
+      other.getByLabelText('Text på raden'),
+    ]
+    for (const box of boxes) {
+      fireEvent.keyDown(box, { key: 'Enter' })
+      fireEvent.keyPress(box, { key: 'Enter', charCode: 13 })
+      // what a browser does for Enter in a text box of a form: it submits the form
+      fireEvent.submit(box.closest('form')!)
+    }
+    await act(async () => {})
+    expect(sent(requests, `POST ${BASE}`)).toHaveLength(0)
+    click('Spara faktura') // the button still saves
+    await screen.findByRole('heading', { name: /Dryckesgrossisten AB/ })
+    expect(sent(requests, `POST ${BASE}`)).toHaveLength(1)
+  })
+
   it('shows a refused save as a sentence, and a duplicate as its own message', async () => {
     serve({ [`POST ${BASE}`]: () => apiError(409, 'duplicate_invoice') })
     renderApp('/v/v1/invoices/new')

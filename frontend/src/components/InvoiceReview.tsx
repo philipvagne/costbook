@@ -416,10 +416,9 @@ export default function InvoiceReview({
 
   return (
     <form
-      onSubmit={(event) => {
-        event.preventDefault()
-        onSave()
-      }}
+      // Enter in a text box must never save: only the Save button does. (The Save button is
+      // type="button", so the browser has no "submit button" to press for the person.)
+      onSubmit={(event) => event.preventDefault()}
       className={styles.form}
       noValidate
     >
@@ -550,7 +549,8 @@ export default function InvoiceReview({
         )}
         <div className={styles.actions}>
           <button
-            type="submit"
+            type="button"
+            onClick={onSave}
             disabled={busy || reason !== null}
             aria-describedby={reason ? 'save-reason' : undefined}
           >
