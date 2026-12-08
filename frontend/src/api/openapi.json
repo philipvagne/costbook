@@ -51,6 +51,29 @@
         "title": "ErrorResponse",
         "type": "object"
       },
+      "FamilyOut": {
+        "properties": {
+          "base_unit": {
+            "title": "Base Unit",
+            "type": "string"
+          },
+          "display_unit": {
+            "title": "Display Unit",
+            "type": "string"
+          },
+          "family": {
+            "title": "Family",
+            "type": "string"
+          }
+        },
+        "required": [
+          "family",
+          "base_unit",
+          "display_unit"
+        ],
+        "title": "FamilyOut",
+        "type": "object"
+      },
       "Health": {
         "properties": {
           "database": {
@@ -92,6 +115,53 @@
           "csrf_token"
         ],
         "title": "Me",
+        "type": "object"
+      },
+      "UnitOut": {
+        "properties": {
+          "family": {
+            "title": "Family",
+            "type": "string"
+          },
+          "to_base": {
+            "title": "To Base",
+            "type": "string"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "unit",
+          "family",
+          "to_base"
+        ],
+        "title": "UnitOut",
+        "type": "object"
+      },
+      "UnitsOut": {
+        "properties": {
+          "families": {
+            "items": {
+              "$ref": "#/components/schemas/FamilyOut"
+            },
+            "title": "Families",
+            "type": "array"
+          },
+          "units": {
+            "items": {
+              "$ref": "#/components/schemas/UnitOut"
+            },
+            "title": "Units",
+            "type": "array"
+          }
+        },
+        "required": [
+          "families",
+          "units"
+        ],
+        "title": "UnitsOut",
         "type": "object"
       },
       "UserOut": {
@@ -412,6 +482,48 @@
           }
         },
         "summary": "Health"
+      }
+    },
+    "/api/units": {
+      "get": {
+        "description": "The units a person can choose, so the front end never keeps its own list.",
+        "operationId": "list_units_api_units_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnitsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "List Units",
+        "tags": [
+          "units"
+        ]
       }
     },
     "/api/venues": {

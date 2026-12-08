@@ -103,6 +103,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/units": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Units
+         * @description The units a person can choose, so the front end never keeps its own list.
+         */
+        get: operations["list_units_api_units_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/venues": {
         parameters: {
             query?: never;
@@ -169,6 +189,15 @@ export interface components {
         ErrorResponse: {
             detail: components["schemas"]["ApiError"];
         };
+        /** FamilyOut */
+        FamilyOut: {
+            /** Base Unit */
+            base_unit: string;
+            /** Display Unit */
+            display_unit: string;
+            /** Family */
+            family: string;
+        };
         /** Health */
         Health: {
             /** Database */
@@ -183,6 +212,22 @@ export interface components {
             user: components["schemas"]["UserOut"];
             /** Venues */
             venues: components["schemas"]["VenueOut"][];
+        };
+        /** UnitOut */
+        UnitOut: {
+            /** Family */
+            family: string;
+            /** To Base */
+            to_base: string;
+            /** Unit */
+            unit: string;
+        };
+        /** UnitsOut */
+        UnitsOut: {
+            /** Families */
+            families: components["schemas"]["FamilyOut"][];
+            /** Units */
+            units: components["schemas"]["UnitOut"][];
         };
         /** UserOut */
         UserOut: {
@@ -419,6 +464,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Health"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_units_api_units_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnitsOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description Unprocessable Content */

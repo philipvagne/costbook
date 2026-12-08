@@ -187,7 +187,7 @@ def display_price(cost_per_base: Decimal, family: str) -> DisplayPrice:
         context.prec = 60
         exact = cost_per_base * factor
         rounded = exact.quantize(Decimal("0.01"), ROUND_HALF_UP)
-    return DisplayPrice(unit, _plain(exact.normalize()), _plain(rounded))
+    return DisplayPrice(unit, plain(exact.normalize()), plain(rounded))
 
 
 def _decimals(value: Decimal) -> int:
@@ -206,7 +206,7 @@ def _decimals(value: Decimal) -> int:
     return max(0, -(exponent + zeros))  # type: ignore[operator]
 
 
-def _plain(value: Decimal) -> str:
+def plain(value: Decimal) -> str:
     """A Decimal as ordinary text, never with an exponent (1E+3). The caller decides about
     trailing zeros: exact values are normalised first, rounded values keep their 2 decimals."""
     return format(value, "f")
