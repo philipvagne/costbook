@@ -180,6 +180,9 @@ Each milestone includes **both** the API and the screens, with Swedish and Engli
 | M7 | Deploy | Live URL on EU hosting, real email sending, backups |
 | M8 | Portfolio write-up | README with screenshots, decision log, architecture diagram, what you would do next |
 
+### M4 checklist (collected as we go)
+- Archiving an ingredient that is used by a product must warn first (say which products use it, and what happens to their cost). M2 archives without a warning because nothing uses ingredients yet.
+
 ### M7 checklist (collected as we go)
 - Make creating a venue (and other creates) safe to repeat after a dropped connection, so pressing Create again cannot make a duplicate (for example an idempotency key, or a unique name per user).
 - Hardening candidate: show which email a login link signs in as, before the Sign in button (needs a back end endpoint that reads a token without using it). Decided 2026-12-04 to leave out until before real customers.
