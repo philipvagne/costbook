@@ -76,6 +76,9 @@ export default function PriceHistory({ prices, currentId, remove }: Props) {
               <span className={styles.date}>{row.effective_on}</span>
               <span className={styles.typed}>{typed}</span>
               <span className={styles.cost}>{priceSentence(row.shown, t, i18n.language)}</span>
+              {row.source === 'invoice' && (
+                <span className={styles.tag}>{t('ingredients.fromInvoice')}</span>
+              )}
               {row.id === currentId && (
                 <strong className={styles.tag}>{t('ingredients.currentTag')}</strong>
               )}

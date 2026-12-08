@@ -33,11 +33,38 @@ const INGREDIENT_ERROR_CODES = [
   'invalid_request',
 ]
 
+// The codes the invoice routes answer (also what "problems" in a refused draft can hold).
+// Hand-written, like the list above: a new API code needs a sentence AND a line here.
+const INVOICE_ERROR_CODES = [
+  'invalid_invoice',
+  'invalid_supplier',
+  'invalid_invoice_number',
+  'invalid_total',
+  'invalid_rounding',
+  'invoice_has_no_lines',
+  'too_many_lines',
+  'invalid_kind',
+  'invalid_line_text',
+  'invalid_moms_rate',
+  'ingredient_required',
+  'ingredient_not_found',
+  'ingredient_not_allowed',
+  'discount_target_invalid',
+  'price_not_positive',
+  'duplicate_invoice',
+  'total_mismatch_not_acknowledged',
+]
+
 describe('error sentences', () => {
-  it.each(INGREDIENT_ERROR_CODES)('has a sentence for %s in both languages', (code) => {
-    const sentences = [sv, en].map((language) => (language.errors as Record<string, string>)[code])
-    for (const sentence of sentences) expect(sentence?.length).toBeGreaterThan(5)
-  })
+  it.each([...INGREDIENT_ERROR_CODES, ...INVOICE_ERROR_CODES])(
+    'has a sentence for %s in both languages',
+    (code) => {
+      const sentences = [sv, en].map(
+        (language) => (language.errors as Record<string, string>)[code],
+      )
+      for (const sentence of sentences) expect(sentence?.length).toBeGreaterThan(5)
+    },
+  )
 
   it('has a unit label in both languages for every unit the API knows', () => {
     for (const unit of ['ml', 'cl', 'dl', 'l', 'g', 'kg', 'piece']) {

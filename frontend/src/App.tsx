@@ -4,7 +4,10 @@ import RequireAuth from './components/RequireAuth'
 import StatusPage from './components/StatusPage'
 import IngredientDetailPage from './pages/IngredientDetailPage'
 import IngredientsPage from './pages/IngredientsPage'
+import InvoicePage from './pages/InvoicePage'
+import InvoicesPage from './pages/InvoicesPage'
 import LoginPage from './pages/LoginPage'
+import NewInvoicePage from './pages/NewInvoicePage'
 import NotFoundPage from './pages/NotFoundPage'
 import StartPage from './pages/StartPage'
 import VenuePage from './pages/VenuePage'
@@ -26,6 +29,9 @@ function App() {
           <Route path="/v/:venueId" element={<VenuePage />} />
           <Route path="/v/:venueId/ingredients" element={<IngredientsPage />} />
           <Route path="/v/:venueId/ingredients/:ingredientId" element={<IngredientDetailPage />} />
+          <Route path="/v/:venueId/invoices" element={<InvoicesPage />} />
+          <Route path="/v/:venueId/invoices/new" element={<NewInvoicePage />} />
+          <Route path="/v/:venueId/invoices/:invoiceId" element={<InvoicePage />} />
         </Route>
         <Route path="*" element={<NotFoundPage />} />
       </Route>

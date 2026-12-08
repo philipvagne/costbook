@@ -63,6 +63,7 @@ export function currentPrice(rounded: string, exact = rounded, unit = 'l') {
     cost_per_base_unit: '0.4457142857',
     shown: { unit, exact, rounded },
     effective_on: '2026-12-01',
+    source: 'manual',
     created_at: '2026-12-01T10:00:00Z',
   }
 }
@@ -107,6 +108,7 @@ export function priceRow(
     cost_per_base_unit: '0.0393939394',
     shown: { unit: 'l', exact, rounded },
     effective_on: date,
+    source: 'manual',
     created_at: `${date}T10:00:00Z`,
     ...typed,
   }

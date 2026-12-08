@@ -20,6 +20,9 @@ export default function VenuePage() {
         <Link to={`/v/${venueId}/ingredients`}>{t('venue.ingredientsLink')}</Link>
       </p>
       <p>
+        <Link to={`/v/${venueId}/invoices`}>{t('venue.invoicesLink')}</Link>
+      </p>
+      <p>
         <Link to="/status">{t('status.title')}</Link>
       </p>
     </section>
