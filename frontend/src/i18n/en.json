@@ -126,6 +126,9 @@
     "nowLabel": "Price now",
     "historyTitle": "Price history (excl. VAT)",
     "noHistory": "No prices yet. Add the first one above.",
-    "typed": "{{packs}} × {{size}} {{unit}} for {{price}} kr"
+    "typed": "{{packs}} × {{size}} {{unit}} for {{price}} kr",
+    "addPriceTitle": "Add a price",
+    "priceSaved": "Saved: {{price}}",
+    "priceSavedOlder": "Saved. The current price is still {{price}}, because the newer date wins."
   }
 }

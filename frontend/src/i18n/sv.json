@@ -126,6 +126,9 @@
     "nowLabel": "Pris just nu",
     "historyTitle": "Prishistorik (utan moms)",
     "noHistory": "Inga priser än. Lägg till det första här ovanför.",
-    "typed": "{{packs}} × {{size}} {{unit}} för {{price}} kr"
+    "typed": "{{packs}} × {{size}} {{unit}} för {{price}} kr",
+    "addPriceTitle": "Lägg till pris",
+    "priceSaved": "Sparat: {{price}}",
+    "priceSavedOlder": "Sparat. Priset som gäller nu är fortfarande {{price}}, för det nyare datumet vinner."
   }
 }

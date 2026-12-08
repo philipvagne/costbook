@@ -1,9 +1,13 @@
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router-dom'
-import { useIngredient, useUnits } from '../api/ingredients'
+import { useState } from 'react'
+import { useAddPrice, useIngredient, useUnits } from '../api/ingredients'
+import AddPriceForm from '../components/AddPriceForm'
 import LoadError from '../components/LoadError'
 import PriceHistory from '../components/PriceHistory'
+import { stockholmToday } from '../lib/format'
 import { priceSentence } from '../lib/priceText'
+import type { Family } from '../lib/units'
 
 // One ingredient: its current price and its whole price history. This page fetches; the
 // components below only show.
@@ -12,6 +16,8 @@ export default function IngredientDetailPage() {
   const { venueId = '', ingredientId = '' } = useParams()
   const ingredient = useIngredient(venueId, ingredientId)
   const units = useUnits()
+  const addPrice = useAddPrice(venueId, ingredientId)
+  const [today] = useState(() => stockholmToday()) // fixed while the page is open
 
   const error = ingredient.error ?? units.error
   if (error) {
@@ -47,6 +53,14 @@ export default function IngredientDetailPage() {
           ? priceSentence(data.current_price.shown, t, i18n.language)
           : t('ingredients.noPrice')}
       </p>
+      <AddPriceForm
+        key={data.id}
+        add={addPrice}
+        family={data.unit_family as Family}
+        units={units.data}
+        today={today}
+        locked={data.archived}
+      />
       <h3 id="history-heading" tabIndex={-1}>
         {t('ingredients.historyTitle')}
       </h3>
