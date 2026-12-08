@@ -386,7 +386,7 @@ Total left empty sums the lines and shows no mismatch; a typed total that differ
 - `InvoiceReview` takes an `initial` draft with AI marks; no page passes one until M3.5.
 - **Quick-add of an ingredient (replaces the "Saknas en ingrediens?" section at the bottom).** After the person leaves the ingredient box of a line with a name that matches no active ingredient, a block under the box offers `Skapa "<name>" som ny ingrediens`. The name is editable there. The kind (volume, weight, count) comes from the unit chosen on the line; with no ingredient chosen the unit box offers every unit, grouped. It creates the ingredient only, never a price. A name that matches an ACTIVE ingredient (same rule as the API's `name_key`: case, å/ä/ö, extra spaces) links by itself and shows no button; a name that matches an ARCHIVED one gets a plain sentence instead of a button. The block is `NewIngredientInline`, a separate component: M3.5 reuses it next to an AI line the app could not match, with the invoice's own text as the suggested name. The new-invoice page now loads archived ingredients too, only to be able to say this.
 
-### M3.4b: add new ingredients automatically (approved 2026-12-09)
+### M3.4b: add new ingredients automatically (approved 2026-12-08)
 
 A per-venue setting, **off by default**: "Lägg till nya ingredienser automatiskt från fakturor". Decision note: `docs/decisions/0016-auto-add-ingredients.md`. Migration `0008` (the `import_batches` migration of M3.5 is now `0009`).
 
