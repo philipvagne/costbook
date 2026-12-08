@@ -5,6 +5,7 @@ beats the word lists (docs/M3_PLAN.md section 2, point 9).
 """
 
 import uuid
+from datetime import UTC, datetime
 from typing import NamedTuple
 
 from app.invoice_kinds import match_kind
@@ -80,12 +81,18 @@ def remember(scope: VenueScope, lines: list[tuple[str, str, uuid.UUID | None]]) 
             row.text_key: row
             for row in scope.scalars(scope.select(MatchMemory, MatchMemory.text_key.in_(latest)))
         }
+        # An explicit time (not the database's now()), so rows made in one go still differ.
+        now = datetime.now(UTC)
         for key, (kind, ingredient_id) in latest.items():
             row = existing.get(key)
             if row is None:
-                scope.add(MatchMemory(text_key=key, kind=kind, ingredient_id=ingredient_id))
+                scope.add(
+                    MatchMemory(
+                        text_key=key, kind=kind, ingredient_id=ingredient_id, updated_at=now
+                    )
+                )
             else:
-                row.kind, row.ingredient_id = kind, ingredient_id
+                row.kind, row.ingredient_id, row.updated_at = kind, ingredient_id, now
         scope.commit()
     except Exception:  # noqa: BLE001 - convenience only; never log the texts
         scope.rollback()
