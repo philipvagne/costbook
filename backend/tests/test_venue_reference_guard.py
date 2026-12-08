@@ -46,6 +46,10 @@ ALLOWED_NULLABLE_POINTERS = {
         "only a remembered ingredient line points at an ingredient",
         "ck_match_memory_ingredient_iff_kind",
     ),
+    ("ingredients", "created_via_invoice_id"): (
+        "only an ingredient made from an invoice points at that invoice",
+        "ck_ingredients_invoice_iff_source",
+    ),
     ("ingredient_prices", "invoice_line_id"): (
         "only a price that came from an invoice points at an invoice line",
         "ck_ingredient_prices_invoice_line_iff_invoice",

@@ -15,8 +15,8 @@ from app.units import UNITS
 from tests.test_models import make_user, make_venue
 
 
-def make_ingredient(db, venue, name="Vodka", family="volume") -> Ingredient:
-    ingredient = Ingredient(venue_id=venue.id, name=name, unit_family=family)
+def make_ingredient(db, venue, name="Vodka", family="volume", **changes) -> Ingredient:
+    ingredient = Ingredient(venue_id=venue.id, name=name, unit_family=family, **changes)
     db.add(ingredient)
     db.flush()
     return ingredient

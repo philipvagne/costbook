@@ -98,6 +98,11 @@ class VenueScope:
         """Send pending changes to the database now, so its rules (unique names) are checked."""
         self._db.flush()
 
+    def savepoint(self) -> Any:
+        """A step inside the transaction that can fail and be undone ON ITS OWN, so the rest of
+        the transaction stays usable: `with scope.savepoint(): ...`."""
+        return self._db.begin_nested()
+
     def rollback(self) -> None:
         self._db.rollback()
 

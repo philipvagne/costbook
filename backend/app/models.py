@@ -121,6 +121,8 @@ class Venue(Base):
 
     id: Mapped[uuid.UUID] = uuid_pk()
     name: Mapped[str]
+    # M3.4b: at Save, an invoice line whose product matches nothing makes its ingredient by itself.
+    auto_add_ingredients: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
     created_at: Mapped[datetime] = created_at_column()
 
 
@@ -176,6 +178,19 @@ class Ingredient(VenueOwned, Base):
             name="name_valid",
         ),
         CheckConstraint("length(name_key) > 0", name="name_key_not_blank"),
+        CheckConstraint("source IN ('manual', 'invoice')", name="source_valid"),
+        # M3.4b: an ingredient points at its invoice exactly when it was made from one.
+        # created_via_invoice_id may be empty (a typed ingredient has no invoice), so it is on
+        # the allow-list in tests/test_venue_reference_guard.py; this CHECK ties it to `source`.
+        CheckConstraint(
+            "(source = 'invoice') = (created_via_invoice_id IS NOT NULL)",
+            name="invoice_iff_source",
+        ),
+        ForeignKeyConstraint(
+            ["venue_id", "created_via_invoice_id"],
+            ["invoices.venue_id", "invoices.id"],
+            name="fk_ingredients_venue_id_invoices",
+        ),
         # One live ingredient per name in a venue (archived ones may share a name).
         Index(
             "uq_ingredients_venue_id_name_key",
@@ -190,6 +205,10 @@ class Ingredient(VenueOwned, Base):
     name: Mapped[str]
     name_key: Mapped[str]  # set automatically from name, see _set_name
     unit_family: Mapped[str]
+    # "manual" (typed on the ingredient page, or the quick-add button) or "invoice" (made at Save
+    # by the automatic-add setting). Then created_via_invoice_id says which invoice.
+    source: Mapped[str] = mapped_column(default="manual", server_default="manual")
+    created_via_invoice_id: Mapped[uuid.UUID | None]
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = created_at_column()
 

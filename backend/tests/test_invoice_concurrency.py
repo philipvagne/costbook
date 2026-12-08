@@ -171,3 +171,43 @@ def test_undoing_0006_keeps_an_attached_pant_line_but_loses_its_link(committed_v
         ]
     finally:
         command.upgrade(config, "head")
+
+
+def test_undoing_0008_keeps_an_ingredient_an_invoice_made(committed_venue, test_engine):
+    from datetime import date
+    from decimal import Decimal
+
+    from sqlalchemy import text
+
+    from app.models import Ingredient
+
+    venue_id, _, _, _ = committed_venue
+    with Session(test_engine) as db:
+        header = Invoice(
+            venue_id=venue_id,
+            supplier_name="Sirapsfirman",
+            invoice_number="S-1",
+            invoice_date=date(2026, 6, 10),
+            total_ex_moms=Decimal("100"),
+        )
+        db.add(header)
+        db.flush()
+        db.add(
+            Ingredient(
+                venue_id=venue_id,
+                name="Sirap",
+                unit_family="volume",
+                source="invoice",
+                created_via_invoice_id=header.id,
+            )
+        )
+        db.commit()
+
+    config = alembic_config(str(test_engine.url.render_as_string(hide_password=False)))
+    try:
+        command.downgrade(config, "0007")  # must not fail on the invoice-made ingredient
+        with test_engine.connect() as connection:
+            names = connection.execute(text("SELECT name FROM ingredients")).scalars().all()
+        assert "Sirap" in names  # the ingredient stayed, only the note of its origin went
+    finally:
+        command.upgrade(config, "head")

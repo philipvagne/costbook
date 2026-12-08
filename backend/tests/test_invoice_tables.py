@@ -543,3 +543,74 @@ def test_price_values_helper_still_matches_the_table(db):
     venue = make_venue(db)
     make_price(db, venue, make_ingredient(db, venue))
     assert price_values(venue, make_ingredient(db, venue, "X"))["pack_unit"] == "cl"
+
+
+# --- M3.4b: where an ingredient came from ---------------------------------------------------
+
+
+def test_an_ingredient_is_manual_unless_an_invoice_made_it(db):
+    venue = make_venue(db)
+    assert make_ingredient(db, venue).source == "manual"
+    invoice = make_invoice(db, venue)
+    made = make_ingredient(db, venue, name="Sirap")
+    made.source, made.created_via_invoice_id = "invoice", invoice.id
+    db.flush()
+
+
+def test_the_database_refuses_an_unclear_ingredient_source(db):
+    venue = make_venue(db)
+    invoice = make_invoice(db, venue)
+    refuses(
+        db,
+        lambda: make_ingredient(db, venue, name="A", source="gift"),
+        because="ck_ingredients_source_valid",
+    )
+    refuses(  # an invoice ingredient must name its invoice ...
+        db,
+        lambda: make_ingredient(db, venue, name="B", source="invoice"),
+        because="ck_ingredients_invoice_iff_source",
+    )
+    refuses(  # ... and a manual one must not
+        db,
+        lambda: make_ingredient(db, venue, name="C", created_via_invoice_id=invoice.id),
+        because="ck_ingredients_invoice_iff_source",
+    )
+
+
+def test_an_ingredient_cannot_point_at_an_invoice_of_another_venue(
+    db,
+):  # allow-list: created_via_invoice_id
+    a, b = make_venue(db, "A"), make_venue(db, "B")
+    invoice_of_b = make_invoice(db, b)
+    refuses(
+        db,
+        lambda: make_ingredient(
+            db, a, name="Sirap", source="invoice", created_via_invoice_id=invoice_of_b.id
+        ),
+        because="fk_ingredients_venue_id_invoices",
+    )
+
+
+def test_an_invoice_that_made_an_ingredient_cannot_be_deleted_by_itself(db):
+    venue = make_venue(db)
+    invoice = make_invoice(db, venue)
+    make_ingredient(db, venue, name="Sirap", source="invoice", created_via_invoice_id=invoice.id)
+    refuses(db, lambda: db.execute(text("DELETE FROM invoices WHERE id = :i"), {"i": invoice.id}))
+
+
+def test_deleting_a_venue_removes_invoices_lines_and_the_ingredients_they_made(db):
+    """The invoice and the ingredient now point at each other's venue rows (ingredient -> invoice,
+    line -> ingredient). One DELETE of the venue must still clear everything."""
+    venue = make_venue(db)
+    invoice = make_invoice(db, venue)
+    made = make_ingredient(
+        db, venue, name="Sirap", source="invoice", created_via_invoice_id=invoice.id
+    )
+    line = ingredient_line(db, venue, invoice, made, 1)
+    make_price(db, venue, made, source="invoice", invoice_line_id=line.id)
+    other = make_venue(db, "Other")
+    make_ingredient(db, other, name="Stays")
+    db.execute(text("DELETE FROM venues WHERE id = :v"), {"v": venue.id})
+    for table in ("invoices", "invoice_lines", "ingredient_prices"):
+        assert db.execute(text(f"SELECT count(*) FROM {table}")).scalar() == 0, table  # noqa: S608
+    assert db.execute(text("SELECT name FROM ingredients")).scalars().all() == ["Stays"]
