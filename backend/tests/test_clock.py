@@ -32,3 +32,11 @@ def test_a_moment_without_a_time_zone_is_refused():
 
 def test_today_is_a_date():
     assert isinstance(get_today(), date)
+
+
+def test_the_stockholm_time_zone_data_is_installed():
+    """On a machine without system time zone data (a slim Docker image, Windows) the tzdata
+    package supplies it; without it this would raise ZoneInfoNotFoundError."""
+    from zoneinfo import ZoneInfo
+
+    assert ZoneInfo("Europe/Stockholm").key == "Europe/Stockholm"

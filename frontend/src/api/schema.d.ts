@@ -172,8 +172,10 @@ export interface paths {
         };
         /**
          * List Ingredients
-         * @description The venue's ingredients by name, each with its current price. Archived ones only when
-         *     asked for.
+         * @description The venue's ingredients by name, each with its current price. The order is by the
+         *     lower-case key in plain byte order (COLLATE "C"), so it is the same on every database;
+         *     it is not Swedish dictionary order (ä, å and ö come after z, in the order ä, å, ö).
+         *     Archived ones only when asked for.
          */
         get: operations["list_ingredients_api_venues__venue_id__ingredients_get"];
         put?: never;

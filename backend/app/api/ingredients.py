@@ -282,11 +282,15 @@ def current_prices(
 def list_ingredients(
     include_archived: bool = False, scope: VenueScope = Depends(venue_scope)
 ) -> list[IngredientOut]:
-    """The venue's ingredients by name, each with its current price. Archived ones only when
-    asked for."""
+    """The venue's ingredients by name, each with its current price. The order is by the
+    lower-case key in plain byte order (COLLATE "C"), so it is the same on every database;
+    it is not Swedish dictionary order (ä, å and ö come after z, in the order ä, å, ö).
+    Archived ones only when asked for."""
     conditions = [] if include_archived else [Ingredient.archived_at.is_(None)]
     ingredients = scope.scalars(
-        scope.select(Ingredient, *conditions).order_by(Ingredient.name_key, Ingredient.id)
+        scope.select(Ingredient, *conditions).order_by(
+            Ingredient.name_key.collate("C"), Ingredient.id
+        )
     )
     current = current_prices(scope, [i.id for i in ingredients])
     return [ingredient_out(i, current.get(i.id)) for i in ingredients]

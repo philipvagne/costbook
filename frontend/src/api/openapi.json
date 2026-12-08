@@ -934,7 +934,7 @@
     },
     "/api/venues/{venue_id}/ingredients": {
       "get": {
-        "description": "The venue's ingredients by name, each with its current price. Archived ones only when\nasked for.",
+        "description": "The venue's ingredients by name, each with its current price. The order is by the\nlower-case key in plain byte order (COLLATE \"C\"), so it is the same on every database;\nit is not Swedish dictionary order (\u00e4, \u00e5 and \u00f6 come after z, in the order \u00e4, \u00e5, \u00f6).\nArchived ones only when asked for.",
         "operationId": "list_ingredients_api_venues__venue_id__ingredients_get",
         "parameters": [
           {

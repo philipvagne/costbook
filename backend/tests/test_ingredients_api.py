@@ -238,3 +238,12 @@ def test_the_answer_never_names_another_person(anna):
     text = anna.make("Cola", first_price=GOOD_PRICE) and anna.get().text
     assert "anna@example.com" not in text
     assert "created_by" not in text
+
+
+def test_the_order_is_plain_byte_order_of_the_lower_case_key_on_every_database(anna):
+    """COLLATE "C": the same answer on PostgreSQL 16 and 19, whatever their language settings.
+    It is NOT Swedish dictionary order: ä, å and ö come after z, and ä before å before ö (their
+    UTF-8 bytes C3 A4, C3 A5, C3 B6)."""
+    for name in ["Öl", "zebra", "Åsa", "apa", "Ärta"]:
+        anna.make(name, "count")
+    assert [i["name"] for i in anna.get().json()] == ["apa", "zebra", "Ärta", "Åsa", "Öl"]
