@@ -16,6 +16,7 @@ from app.api import (
     venues,
 )
 from app.config import get_settings
+from app.extraction import build_extractor
 from app.google_login import AuthlibGoogleLogin, RedirectCookieOnGoogleRoutes
 from app.mail import build_email_sender, check_startup_settings
 
@@ -26,6 +27,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
     check_startup_settings(settings)
     app.state.email_sender = build_email_sender(settings)
+    app.state.extractor = build_extractor(settings)  # the fake is refused outside development
     # Google sign-in exists only when all its settings are present (checked just above).
     app.state.google = (
         AuthlibGoogleLogin(settings.google_client_id, settings.google_client_secret)

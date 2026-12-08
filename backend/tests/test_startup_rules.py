@@ -64,6 +64,24 @@ def test_the_app_starts_in_development_with_the_console_sender(monkeypatch):
         assert isinstance(client.app.state.email_sender, ConsoleEmailSender)
 
 
+def test_the_app_itself_refuses_to_start_with_the_fake_extractor_in_production(monkeypatch):
+    """The fake answers with made-up invoices. The email check would stop a production start
+    first, so it is stepped around here to prove the extractor check alone also stops it."""
+    monkeypatch.setattr(main, "build_email_sender", lambda settings: object())
+    monkeypatch.setattr(main, "get_settings", lambda: make_settings(app_env="production"))
+    with pytest.raises(RuntimeError, match="EXTRACTOR=fake"):
+        with TestClient(main.app):
+            pass
+
+
+def test_the_app_starts_in_development_with_the_fake_extractor(monkeypatch):
+    monkeypatch.setattr(
+        main, "get_settings", lambda: make_settings(app_env="development", cookie_secure=False)
+    )
+    with TestClient(main.app) as client:
+        assert client.app.state.extractor.name == "fake"
+
+
 def test_the_console_sender_prints_only_the_link(capsys):
     ConsoleEmailSender().send_login_link("anna@example.com", "http://x/login/verify?token=abc")
     printed = capsys.readouterr().out

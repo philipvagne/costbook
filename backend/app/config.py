@@ -27,6 +27,8 @@ class Settings(BaseSettings):
     # How login emails are sent. Only "console" exists so far (development only, see
     # docs/decisions/0007-dev-login-link-in-console.md).
     email_sender: str = "console"
+    # Who reads uploaded invoices. Only "fake" (made-up answers, development only) exists so far.
+    extractor: str = "fake"
 
     # Google sign-in. All three must be set together (see app/mail.py check_startup_settings).
     # With none of them set, the Google button explains that Google sign-in is not available.
