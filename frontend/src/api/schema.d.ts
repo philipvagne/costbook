@@ -163,6 +163,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/venues/{venue_id}/ingredients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Ingredients
+         * @description The venue's ingredients by name, each with its current price. Archived ones only when
+         *     asked for.
+         */
+        get: operations["list_ingredients_api_venues__venue_id__ingredients_get"];
+        put?: never;
+        /**
+         * Create Ingredient
+         * @description Make an ingredient, optionally with its first price. Everything is checked before
+         *     anything is saved, and the ingredient and its price are saved together or not at all.
+         */
+        post: operations["create_ingredient_api_venues__venue_id__ingredients_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -171,6 +197,15 @@ export interface components {
         ApiError: {
             /** Code */
             code: string;
+        };
+        /** DisplayPriceOut */
+        DisplayPriceOut: {
+            /** Exact */
+            exact: string;
+            /** Rounded */
+            rounded: string;
+            /** Unit */
+            unit: string;
         };
         /** EmailLinkAccepted */
         EmailLinkAccepted: {
@@ -205,6 +240,32 @@ export interface components {
             /** Status */
             status: string;
         };
+        /** IngredientCreate */
+        IngredientCreate: {
+            first_price?: components["schemas"]["PriceIn"] | null;
+            /** Name */
+            name: string;
+            /**
+             * Unit Family
+             * @enum {string}
+             */
+            unit_family: "volume" | "weight" | "count";
+        };
+        /** IngredientOut */
+        IngredientOut: {
+            /** Archived */
+            archived: boolean;
+            current_price: components["schemas"]["PriceOut"] | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Unit Family */
+            unit_family: string;
+        };
         /** Me */
         Me: {
             /** Csrf Token */
@@ -212,6 +273,48 @@ export interface components {
             user: components["schemas"]["UserOut"];
             /** Venues */
             venues: components["schemas"]["VenueOut"][];
+        };
+        /** PriceIn */
+        PriceIn: {
+            /** Effective On */
+            effective_on: string;
+            /** Pack Size */
+            pack_size: string;
+            /** Pack Unit */
+            pack_unit: string;
+            /** Packs */
+            packs: string;
+            /** Price */
+            price: string;
+        };
+        /** PriceOut */
+        PriceOut: {
+            /** Cost Per Base Unit */
+            cost_per_base_unit: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Effective On
+             * Format: date
+             */
+            effective_on: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Pack Size */
+            pack_size: string;
+            /** Pack Unit */
+            pack_unit: string;
+            /** Packs */
+            packs: string;
+            /** Price */
+            price: string;
+            shown: components["schemas"]["DisplayPriceOut"];
         };
         /** UnitOut */
         UnitOut: {
@@ -597,6 +700,119 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_ingredients_api_venues__venue_id__ingredients_get: {
+        parameters: {
+            query?: {
+                include_archived?: boolean;
+            };
+            header?: never;
+            path: {
+                venue_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IngredientOut"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_ingredient_api_venues__venue_id__ingredients_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                venue_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IngredientCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IngredientOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from app.api import auth, errors, health, units, venues
+from app.api import auth, errors, health, ingredients, units, venues
 from app.config import get_settings
 from app.google_login import AuthlibGoogleLogin, RedirectCookieOnGoogleRoutes
 from app.mail import build_email_sender, check_startup_settings
@@ -38,6 +38,7 @@ app.include_router(health.router, prefix="/api")
 app.include_router(auth.router, prefix="/api")
 app.include_router(venues.router, prefix="/api")
 app.include_router(units.router, prefix="/api")
+app.include_router(ingredients.router, prefix="/api")
 
 # The short-lived cookie Authlib needs during the Google redirect (see google_login.py). With no
 # SESSION_SECRET, Google sign-in is off, and a throwaway secret is used that nothing relies on.

@@ -14,6 +14,29 @@
         "title": "ApiError",
         "type": "object"
       },
+      "DisplayPriceOut": {
+        "properties": {
+          "exact": {
+            "title": "Exact",
+            "type": "string"
+          },
+          "rounded": {
+            "title": "Rounded",
+            "type": "string"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "unit",
+          "exact",
+          "rounded"
+        ],
+        "title": "DisplayPriceOut",
+        "type": "object"
+      },
       "EmailLinkAccepted": {
         "properties": {
           "status": {
@@ -92,6 +115,80 @@
         "title": "Health",
         "type": "object"
       },
+      "IngredientCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "first_price": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PriceIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "unit_family": {
+            "enum": [
+              "volume",
+              "weight",
+              "count"
+            ],
+            "title": "Unit Family",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "unit_family"
+        ],
+        "title": "IngredientCreate",
+        "type": "object"
+      },
+      "IngredientOut": {
+        "properties": {
+          "archived": {
+            "title": "Archived",
+            "type": "boolean"
+          },
+          "current_price": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PriceOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "unit_family": {
+            "title": "Unit Family",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "unit_family",
+          "archived",
+          "current_price"
+        ],
+        "title": "IngredientOut",
+        "type": "object"
+      },
       "Me": {
         "properties": {
           "csrf_token": {
@@ -115,6 +212,95 @@
           "csrf_token"
         ],
         "title": "Me",
+        "type": "object"
+      },
+      "PriceIn": {
+        "additionalProperties": false,
+        "properties": {
+          "effective_on": {
+            "title": "Effective On",
+            "type": "string"
+          },
+          "pack_size": {
+            "title": "Pack Size",
+            "type": "string"
+          },
+          "pack_unit": {
+            "title": "Pack Unit",
+            "type": "string"
+          },
+          "packs": {
+            "title": "Packs",
+            "type": "string"
+          },
+          "price": {
+            "title": "Price",
+            "type": "string"
+          }
+        },
+        "required": [
+          "price",
+          "packs",
+          "pack_size",
+          "pack_unit",
+          "effective_on"
+        ],
+        "title": "PriceIn",
+        "type": "object"
+      },
+      "PriceOut": {
+        "properties": {
+          "cost_per_base_unit": {
+            "title": "Cost Per Base Unit",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "effective_on": {
+            "format": "date",
+            "title": "Effective On",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "pack_size": {
+            "title": "Pack Size",
+            "type": "string"
+          },
+          "pack_unit": {
+            "title": "Pack Unit",
+            "type": "string"
+          },
+          "packs": {
+            "title": "Packs",
+            "type": "string"
+          },
+          "price": {
+            "title": "Price",
+            "type": "string"
+          },
+          "shown": {
+            "$ref": "#/components/schemas/DisplayPriceOut"
+          }
+        },
+        "required": [
+          "id",
+          "price",
+          "packs",
+          "pack_size",
+          "pack_unit",
+          "cost_per_base_unit",
+          "shown",
+          "effective_on",
+          "created_at"
+        ],
+        "title": "PriceOut",
         "type": "object"
       },
       "UnitOut": {
@@ -649,6 +835,166 @@
         "summary": "Get Venue",
         "tags": [
           "venues"
+        ]
+      }
+    },
+    "/api/venues/{venue_id}/ingredients": {
+      "get": {
+        "description": "The venue's ingredients by name, each with its current price. Archived ones only when\nasked for.",
+        "operationId": "list_ingredients_api_venues__venue_id__ingredients_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "venue_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Venue Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_archived",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Archived",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/IngredientOut"
+                  },
+                  "title": "Response List Ingredients Api Venues  Venue Id  Ingredients Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "List Ingredients",
+        "tags": [
+          "ingredients"
+        ]
+      },
+      "post": {
+        "description": "Make an ingredient, optionally with its first price. Everything is checked before\nanything is saved, and the ingredient and its price are saved together or not at all.",
+        "operationId": "create_ingredient_api_venues__venue_id__ingredients_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "venue_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Venue Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IngredientCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngredientOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Create Ingredient",
+        "tags": [
+          "ingredients"
         ]
       }
     }
