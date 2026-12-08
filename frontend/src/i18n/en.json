@@ -216,9 +216,6 @@
     "removeLine": "Remove line {{n}}",
     "removeLineButton": "Remove the line",
     "addLine": "Add a line",
-    "newIngredient": "New ingredient",
-    "closeNewIngredient": "Close",
-    "missingTitle": "Missing an ingredient?",
     "check": "Check",
     "checking": "Checking …",
     "save": "Save invoice",
@@ -305,6 +302,12 @@
         "ask": "You have not saved the invoice. Leave anyway?",
         "stay": "Stay",
         "go": "Leave anyway"
+      },
+      "quick": {
+        "nameLabel": "Name of the new ingredient",
+        "hint": "The unit you chose on the line ({{unit}}) decides what it becomes: {{kind}}. No price is created.",
+        "create": "Create \"{{name}}\" as a new ingredient",
+        "archived": "An archived ingredient is called \"{{name}}\". Restore it under Ingredients if you want to use it."
       }
     }
   },

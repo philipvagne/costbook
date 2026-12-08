@@ -16,3 +16,8 @@ export function unitsOfFamily(info: UnitsInfo | undefined, family: Family): stri
 export function unitAfterKindChange(current: string, family: Family, info: UnitsInfo | undefined) {
   return unitsOfFamily(info, family).includes(current) ? current : DEFAULT_UNIT[family]
 }
+
+// Which kind a unit belongs to (cl is volume, kg is weight, piece is count).
+export function familyOfUnit(unit: string, info: UnitsInfo | undefined): Family | undefined {
+  return info?.units.find((u) => u.unit === unit)?.family as Family | undefined
+}

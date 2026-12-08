@@ -216,9 +216,6 @@
     "removeLine": "Ta bort rad {{n}}",
     "removeLineButton": "Ta bort raden",
     "addLine": "Lägg till rad",
-    "newIngredient": "Ny ingrediens",
-    "closeNewIngredient": "Stäng",
-    "missingTitle": "Saknas en ingrediens?",
     "check": "Kontrollera",
     "checking": "Kontrollerar …",
     "save": "Spara faktura",
@@ -305,6 +302,12 @@
         "ask": "Du har inte sparat fakturan. Lämna ändå?",
         "stay": "Stanna kvar",
         "go": "Lämna ändå"
+      },
+      "quick": {
+        "nameLabel": "Namn på den nya ingrediensen",
+        "hint": "Enheten du valde på raden ({{unit}}) avgör vad det blir: {{kind}}. Inget pris skapas.",
+        "create": "Skapa \"{{name}}\" som ny ingrediens",
+        "archived": "Det finns en arkiverad ingrediens som heter \"{{name}}\". Hämta tillbaka den under Ingredienser om du vill använda den."
       }
     }
   },

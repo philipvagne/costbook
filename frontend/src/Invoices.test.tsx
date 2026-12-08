@@ -190,7 +190,8 @@ describe('the review screen, typed by hand', () => {
     serve()
     renderApp('/v/v1/invoices/new')
     await screen.findByLabelText('Leverantör')
-    expect(screen.getByLabelText('Enhet')).toBeDisabled() // nothing chosen yet
+    // nothing chosen yet: every unit is on offer, grouped by kind
+    expect(within(screen.getByLabelText('Enhet')).getAllByRole('group')).toHaveLength(3)
     type('Ingrediens', 'Läsk')
     const units = () =>
       within(screen.getByLabelText('Enhet'))
@@ -532,25 +533,6 @@ describe('the review screen, typed by hand', () => {
     expect(other.getByLabelText('Gäller')).toHaveValue('1')
     click('Ta bort rad 1')
     expect(group('Övrig rad 1').getByLabelText('Gäller')).toHaveValue('')
-  })
-
-  it('can add a new ingredient beside the invoice, and it appears in the name list', async () => {
-    let created = false
-    serve({
-      'GET /api/venues/v1/ingredients': () => json(created ? [...LIST, ingredient('Sirap')] : LIST),
-      'POST /api/venues/v1/ingredients': () => {
-        created = true
-        return json(ingredient('Sirap'), 201)
-      },
-    })
-    renderApp('/v/v1/invoices/new')
-    await screen.findByLabelText('Leverantör')
-    click('Ny ingrediens')
-    fireEvent.change(await screen.findByLabelText('Namn'), { target: { value: 'Sirap' } })
-    click('Spara')
-    await waitFor(() =>
-      expect(document.querySelector('#ingredient-names option[value="Sirap"]')).not.toBeNull(),
-    )
   })
 })
 

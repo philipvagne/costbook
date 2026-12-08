@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createQueryClient } from './api/queryClient'
 import { setCsrfToken } from './api/client'
 import type { Units } from './api/ingredients'
+import { useCreateIngredient } from './api/ingredients'
 import { useCheckInvoice, useSaveInvoice } from './api/invoices'
 import { useSuggest } from './api/matches'
 import InvoiceReview, { type InitialDraft } from './components/InvoiceReview'
@@ -32,6 +33,7 @@ function Harness({ initial }: { initial?: InitialDraft }) {
   const check = useCheckInvoice('v1')
   const save = useSaveInvoice('v1')
   const suggest = useSuggest('v1')
+  const createIngredient = useCreateIngredient('v1')
   return (
     <InvoiceReview
       initial={initial}
@@ -39,6 +41,7 @@ function Harness({ initial }: { initial?: InitialDraft }) {
       check={check}
       save={save}
       suggest={suggest}
+      createIngredient={createIngredient}
       ingredients={[COLA, FLOUR] as never}
       units={UNITS as Units}
       today="2026-12-09"

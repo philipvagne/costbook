@@ -4,7 +4,6 @@ import { Link, useParams } from 'react-router-dom'
 import { useCreateIngredient, useIngredients, useUnits } from '../api/ingredients'
 import { useCheckInvoice, useSaveInvoice } from '../api/invoices'
 import { useSuggest } from '../api/matches'
-import IngredientForm from '../components/IngredientForm'
 import InvoiceReview from '../components/InvoiceReview'
 import LoadError from '../components/LoadError'
 import { stockholmToday } from '../lib/format'
@@ -15,14 +14,13 @@ import { stockholmToday } from '../lib/format'
 export default function NewInvoicePage() {
   const { t } = useTranslation()
   const { venueId = '' } = useParams()
-  const ingredients = useIngredients(venueId)
+  const ingredients = useIngredients(venueId, true) // archived too, to warn about a name taken
   const units = useUnits()
   const check = useCheckInvoice(venueId)
   const save = useSaveInvoice(venueId)
   const suggest = useSuggest(venueId)
   const createIngredient = useCreateIngredient(venueId)
   const [today] = useState(() => stockholmToday())
-  const [creating, setCreating] = useState(false)
 
   const error = ingredients.error ?? units.error
   if (error) {
@@ -51,15 +49,11 @@ export default function NewInvoicePage() {
         check={check}
         save={save}
         suggest={suggest}
+        createIngredient={createIngredient}
         ingredients={ingredients.data}
         units={units.data}
         today={today}
       />
-      <h3>{t('invoices.missingTitle')}</h3>
-      <button type="button" aria-expanded={creating} onClick={() => setCreating(!creating)}>
-        {creating ? t('invoices.closeNewIngredient') : t('invoices.newIngredient')}
-      </button>
-      {creating && <IngredientForm create={createIngredient} units={units.data} today={today} />}
     </section>
   )
 }

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useBlocker, useNavigate } from 'react-router-dom'
 import { ApiError } from '../api/errors'
-import type { Ingredient, Units } from '../api/ingredients'
+import type { Ingredient, Units, useCreateIngredient } from '../api/ingredients'
 import type { CheckAnswer, useCheckInvoice, useSaveInvoice } from '../api/invoices'
 import type { useSuggest } from '../api/matches'
 import {
@@ -12,6 +12,7 @@ import {
   emptyHeader,
   emptyItem,
   emptyOther,
+  archivedNamed,
   ingredientNamed,
   isCheckable,
   locate,
@@ -29,6 +30,7 @@ import { unitAfterKindChange, type Family } from '../lib/units'
 import { useGuardedSend } from '../lib/useGuardedSend'
 import CheckResult from './CheckResult'
 import ErrorMessage from './ErrorMessage'
+import NewIngredientInline from './NewIngredientInline'
 import styles from './InvoiceReview.module.css'
 import ReviewHeader from './ReviewHeader'
 import ReviewItem from './ReviewItem'
@@ -51,6 +53,7 @@ type Props = {
   check: ReturnType<typeof useCheckInvoice> // the page owns the requests; this screen fills in
   save: ReturnType<typeof useSaveInvoice>
   suggest: ReturnType<typeof useSuggest>
+  createIngredient: ReturnType<typeof useCreateIngredient>
   ingredients: Ingredient[]
   units: Units
   today: string
@@ -69,6 +72,7 @@ export default function InvoiceReview({
   check,
   save,
   suggest,
+  createIngredient,
   ingredients,
   units,
   today,
@@ -212,6 +216,14 @@ export default function InvoiceReview({
         if (item.key !== key) return item
         const changed = { ...item, [field]: value }
         unmark(`i:${key}:${field === 'ingredientText' ? 'ingredient' : field}`)
+        // Still typing the ingredient: no message and no quick-add until the box is left again.
+        if (field === 'ingredientText') {
+          setVisited((was) => {
+            const next = new Set(was)
+            next.delete(`i:${key}:ingredient`)
+            return next
+          })
+        }
         // A new ingredient brings its own kind of units: keep the unit if it still fits.
         if (field === 'ingredientText') {
           const family = ingredientNamed(value, ingredients)?.unit_family as Family | undefined
@@ -371,6 +383,35 @@ export default function InvoiceReview({
   }, [blocker.state])
 
   const listId = 'ingredient-names'
+
+  // Under an ingredient box that was left with a name that matches nothing: offer to create it,
+  // or (if an archived ingredient has that name) say so instead of making a second one.
+  function quickAdd(item: ItemValues) {
+    const text = item.ingredientText.trim()
+    if (text === '' || !visited.has(`i:${item.key}:ingredient`)) return null
+    if (ingredientNamed(text, ingredients)) return null
+    const archived = archivedNamed(text, ingredients)
+    if (archived) {
+      return <p role="status">{t('invoices.review.quick.archived', { name: archived.name })}</p>
+    }
+    return (
+      <NewIngredientInline
+        key={text}
+        suggestedName={text}
+        unit={item.unit}
+        units={units}
+        create={createIngredient}
+        onCreated={(made) => {
+          // The line takes the name as the ingredient has it (the person may have edited it).
+          // Other lines typed with the same name link up by themselves: they match it now.
+          setItems((now) =>
+            now.map((i) => (i.key === item.key ? { ...i, ingredientText: made.name } : i)),
+          )
+          edited()
+        }}
+      />
+    )
+  }
   const used = activeItems(items)
 
   return (
@@ -415,6 +456,7 @@ export default function InvoiceReview({
             ingredients={activeIngredients}
             units={units}
             listId={listId}
+            belowIngredient={quickAdd(item)}
             errorOf={errorOf}
             aiOf={aiOf}
             onChecked={() => unmarkRow(`i:${item.key}:`)}

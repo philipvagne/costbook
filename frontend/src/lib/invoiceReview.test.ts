@@ -7,7 +7,9 @@ import {
   emptyHeader,
   emptyItem,
   emptyOther,
+  archivedNamed,
   ingredientNamed,
+  nameKey,
   isCheckable,
   locate,
   markId,
@@ -43,6 +45,19 @@ describe('matching a typed ingredient name', () => {
     expect(ingredientNamed('Gammal', INGREDIENTS)).toBeUndefined()
     expect(ingredientNamed('Läs', INGREDIENTS)).toBeUndefined()
     expect(ingredientNamed('', INGREDIENTS)).toBeUndefined()
+  })
+})
+
+describe('the same name as the API means it', () => {
+  it('ignores case, extra spaces and the way å/ä/ö are written', () => {
+    expect(nameKey('  LJUS   Lager ')).toBe('ljus lager')
+    expect(nameKey('MJÖL')).toBe(nameKey('mjöl'))
+    expect(nameKey('Mjöl')).toBe(nameKey('Mjöl')) // o + combining dots = ö
+    expect(nameKey('Läsk')).not.toBe(nameKey('Lä sk'))
+  })
+  it('finds an archived ingredient separately from an active one', () => {
+    expect(archivedNamed('gammal', INGREDIENTS)).toBe(OLD)
+    expect(archivedNamed('Läsk', INGREDIENTS)).toBeUndefined()
   })
 })
 

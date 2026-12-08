@@ -1,8 +1,9 @@
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import AiTag, { aiHintId } from './AiTag'
 import type { Ingredient, Units } from '../api/ingredients'
 import { domId, ingredientNamed, type FieldRef, type ItemValues } from '../lib/invoiceReview'
-import { unitsOfFamily, type Family } from '../lib/units'
+import { FAMILIES, unitsOfFamily, type Family } from '../lib/units'
 import fields from './fields.module.css'
 import InvoiceField from './InvoiceField'
 import styles from './InvoiceReview.module.css'
@@ -12,6 +13,7 @@ type Props = {
   item: ItemValues
   ingredients: Ingredient[]
   units: Units | undefined
+  belowIngredient?: ReactNode // for example the quick-add of a new ingredient
   listId: string // the <datalist> with the venue's ingredient names
   errorOf: (ref: FieldRef) => string | undefined
   aiOf: (ref: FieldRef) => boolean
@@ -31,6 +33,7 @@ export default function ReviewItem({
   ingredients,
   units,
   listId,
+  belowIngredient,
   errorOf,
   aiOf,
   onChecked,
@@ -75,6 +78,7 @@ export default function ReviewItem({
         list={listId}
         {...box('ingredientText', 'ingredient')}
       />
+      {belowIngredient}
       <div className={styles.row}>
         <InvoiceField
           label={t('invoices.packsLabel')}
@@ -99,14 +103,25 @@ export default function ReviewItem({
                 .join(' ') || undefined
             }
             value={item.unit}
-            disabled={!chosen}
             onChange={(event) => onChange('unit', event.target.value)}
           >
-            {unitOptions.map((unit) => (
-              <option key={unit} value={unit}>
-                {t(`units.${unit}`)}
-              </option>
-            ))}
+            {chosen
+              ? unitOptions.map((unit) => (
+                  <option key={unit} value={unit}>
+                    {t(`units.${unit}`)}
+                  </option>
+                ))
+              : // No ingredient chosen yet: every unit, grouped. The unit then decides what kind
+                // a new ingredient gets (see NewIngredientInline).
+                FAMILIES.map((family) => (
+                  <optgroup key={family} label={t(`ingredients.kind.${family}`)}>
+                    {unitsOfFamily(units, family).map((unit) => (
+                      <option key={unit} value={unit}>
+                        {t(`units.${unit}`)}
+                      </option>
+                    ))}
+                  </optgroup>
+                ))}
           </select>
           {unitError && (
             <p id={`${unitId}-error`} role="alert" className={fields.error}>

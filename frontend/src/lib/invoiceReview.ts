@@ -101,11 +101,26 @@ export const activeItems = (items: ItemValues[]) => items.filter((item) => !item
 export const activeOthers = (others: OtherValues[]) =>
   others.filter((other) => !otherIsEmpty(other))
 
-// The venue's ingredient whose name is what was typed (any case), if there is one.
+// What "the same name" means: the same rule as the API's name_key (Unicode NFC, extra spaces
+// dropped, capital letters ignored), so å/ä/ö and double spaces never cause a miss here that
+// the API would not make.
+export function nameKey(text: string): string {
+  const cleaned = text.normalize('NFC').split(/\s+/).filter(Boolean).join(' ')
+  return cleaned.toLowerCase().replace(/ß/g, 'ss').normalize('NFC')
+}
+
+// The venue's ACTIVE ingredient whose name is what was typed, if there is one.
 export function ingredientNamed(text: string, ingredients: Ingredient[]): Ingredient | undefined {
-  const wanted = text.trim().toLocaleLowerCase('sv')
+  const wanted = nameKey(text)
   if (wanted === '') return undefined
-  return ingredients.find((i) => !i.archived && i.name.toLocaleLowerCase('sv') === wanted)
+  return ingredients.find((i) => !i.archived && nameKey(i.name) === wanted)
+}
+
+// An ARCHIVED ingredient with that name: the person must not create a second one.
+export function archivedNamed(text: string, ingredients: Ingredient[]): Ingredient | undefined {
+  const wanted = nameKey(text)
+  if (wanted === '') return undefined
+  return ingredients.find((i) => i.archived && nameKey(i.name) === wanted)
 }
 
 // --- Where a value lives: one place to name a box -------------------------------------------
