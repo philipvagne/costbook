@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { ApiError } from '../api/errors'
 import type { Ingredient, Units } from '../api/ingredients'
 import type { useCheckInvoice, useSaveInvoice } from '../api/invoices'
+import type { useSuggest } from '../api/matches'
 import {
   codeAt,
   emptyHeader,
@@ -13,6 +14,7 @@ import {
   removeLine,
   toDraft,
   type HeaderValues,
+  type LineKind,
   type LineValues,
 } from '../lib/invoiceDraft'
 import { unitAfterKindChange, type Family } from '../lib/units'
@@ -27,6 +29,7 @@ type Props = {
   venueId: string
   check: ReturnType<typeof useCheckInvoice> // the page owns the requests; this form fills in
   save: ReturnType<typeof useSaveInvoice>
+  suggest: ReturnType<typeof useSuggest>
   ingredients: Ingredient[]
   units: Units
   today: string
@@ -35,7 +38,15 @@ type Props = {
 // A new invoice, typed by hand. The draft lives only in this component's memory (nothing is
 // kept in the browser's storage), so leaving the page loses it. Every number shown after "Check"
 // comes from the API; nothing is added up here.
-export default function InvoiceForm({ venueId, check, save, ingredients, units, today }: Props) {
+export default function InvoiceForm({
+  venueId,
+  check,
+  save,
+  suggest,
+  ingredients,
+  units,
+  today,
+}: Props) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const [header, setHeader] = useState<HeaderValues>(() => emptyHeader(today))
@@ -89,6 +100,11 @@ export default function InvoiceForm({ venueId, check, save, ingredients, units, 
             : line
         }
         const changed = { ...line, [field]: value }
+        // The person's own choice of kind or ingredient is final: no suggestion overwrites it.
+        if (field === 'kind' || field === 'ingredientId') {
+          changed.touched = true
+          changed.suggested = ''
+        }
         // A new ingredient brings its own kind of units: keep the unit if it still fits.
         if (field === 'ingredientId') {
           const family = ingredients.find((x) => x.id === value)?.unit_family as Family | undefined
@@ -98,6 +114,37 @@ export default function InvoiceForm({ venueId, check, save, ingredients, units, 
       }),
     )
     edited()
+  }
+  // When the person leaves a line's text box, ask what the text probably means and fill in the
+  // kind (and the ingredient, if this text was confirmed before). Only a line the person has not
+  // decided on yet, and only if the text is still the one we asked about when the answer comes.
+  function onTextBlur(key: number, text: string) {
+    const asked = text.trim()
+    const line = lines.find((l) => l.key === key)
+    if (asked === '' || !line || line.touched) return
+    suggest
+      .mutateAsync([asked])
+      .then(([answer]) => {
+        if (!answer || answer.source === 'default') return
+        setLines((current) =>
+          current.map((l) => {
+            if (l.key !== key || l.touched || l.text.trim() !== asked) return l
+            const filled = {
+              ...l,
+              kind: answer.kind as LineKind,
+              suggested: answer.source as 'memory' | 'words',
+            }
+            const known = ingredients.find((i) => i.id === answer.ingredient?.id && !i.archived)
+            if (answer.kind === 'ingredient' && known) {
+              filled.ingredientId = known.id
+              filled.unit = unitAfterKindChange(l.unit, known.unit_family as Family, units)
+            }
+            return filled
+          }),
+        )
+        edited()
+      })
+      .catch(() => {}) // suggestions are a help: if they fail, the person just fills in by hand
   }
   function addLine() {
     if (busy) return
@@ -224,6 +271,7 @@ export default function InvoiceForm({ venueId, check, save, ingredients, units, 
             earlierIngredientLines={earlier(index)}
             problems={problems}
             onChange={(field, value) => editLine(index, field, value)}
+            onTextBlur={() => onTextBlur(line.key, line.text)}
             onRemove={() => dropLine(index)}
           />
         ))}

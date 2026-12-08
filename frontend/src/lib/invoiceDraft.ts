@@ -29,6 +29,8 @@ export type LineValues = {
   momsRate: string
   discountFor: string // the number (1, 2, ...) of the ingredient line a discount belongs to
   pant: string // an ingredient line only: the pant that belongs to it (kr), or empty
+  touched: boolean // the person chose the kind or the ingredient: suggestions leave it alone
+  suggested: '' | 'memory' | 'words' // where the kind (and ingredient) came from, if suggested
 }
 
 export function emptyHeader(today: string): HeaderValues {
@@ -56,6 +58,8 @@ export function emptyLine(key: number, kind: LineKind = 'ingredient'): LineValue
     momsRate: '',
     discountFor: '',
     pant: '',
+    touched: false,
+    suggested: '',
   }
 }
 

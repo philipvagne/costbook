@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router-dom'
 import { useCreateIngredient, useIngredients, useUnits } from '../api/ingredients'
 import { useCheckInvoice, useSaveInvoice } from '../api/invoices'
+import { useSuggest } from '../api/matches'
 import IngredientForm from '../components/IngredientForm'
 import InvoiceForm from '../components/InvoiceForm'
 import LoadError from '../components/LoadError'
@@ -18,6 +19,7 @@ export default function NewInvoicePage() {
   const units = useUnits()
   const check = useCheckInvoice(venueId)
   const save = useSaveInvoice(venueId)
+  const suggest = useSuggest(venueId)
   const createIngredient = useCreateIngredient(venueId)
   const [today] = useState(() => stockholmToday())
   const [creating, setCreating] = useState(false)
@@ -48,6 +50,7 @@ export default function NewInvoicePage() {
         venueId={venueId}
         check={check}
         save={save}
+        suggest={suggest}
         ingredients={ingredients.data}
         units={units.data}
         today={today}

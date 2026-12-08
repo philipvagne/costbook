@@ -258,6 +258,21 @@
     "pantLabel": "Pant for the line (kr)",
     "pantHint": "Optional. Deposit that belongs to this product. It is never counted in the ingredient's price.",
     "pantText": "Pant",
-    "pantUnder": "Pant:"
+    "pantUnder": "Pant:",
+    "matchesLink": "What the app has learned",
+    "suggested": {
+      "memory": "Suggested: you saved the same text before. Change it if it is wrong.",
+      "words": "Suggested from the text. Change it if it is wrong."
+    }
+  },
+  "matches": {
+    "title": "What the app has learned",
+    "intro": "When you save an invoice the app remembers what each text meant and suggests it next time. Here you can make it forget. Invoices and prices are not affected.",
+    "loading": "Loading …",
+    "empty": "Nothing saved yet. Save an invoice and the app starts to learn.",
+    "forget": "Forget",
+    "forgetLabel": "Forget \"{{text}}\"",
+    "forgotten": "Forgot \"{{text}}\".",
+    "archived": "archived"
   }
 }

@@ -23,6 +23,9 @@ export default function InvoicesPage() {
       <p>
         <Link to={`/v/${venueId}/invoices/new`}>{t('invoices.newButton')}</Link>
       </p>
+      <p>
+        <Link to={`/v/${venueId}/invoices/matches`}>{t('invoices.matchesLink')}</Link>
+      </p>
       {list.data.length === 0 ? (
         <p>{t('invoices.empty')}</p>
       ) : (

@@ -6,6 +6,7 @@ type Props = {
   label: string
   value: string
   onChange: (value: string) => void
+  onBlur?: () => void // when the person leaves the box
   errorCode?: string // the API's code for this box, shown right under it
   hint?: string
   inputMode?: 'decimal' | 'numeric' | 'text'
@@ -19,6 +20,7 @@ export default function InvoiceField({
   label,
   value,
   onChange,
+  onBlur,
   errorCode,
   hint,
   inputMode = 'text',
@@ -42,6 +44,7 @@ export default function InvoiceField({
         aria-describedby={describedBy || undefined}
         value={value}
         onChange={(event) => onChange(event.target.value)}
+        onBlur={onBlur}
       />
       {hint && (
         <p id={`${id}-hint`} className={styles.hint}>

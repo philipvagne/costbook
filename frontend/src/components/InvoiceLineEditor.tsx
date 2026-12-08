@@ -15,6 +15,7 @@ type Props = {
   earlierIngredientLines: number[] // the numbers a discount line may belong to
   problems: Problem[]
   onChange: (field: keyof LineValues, value: string) => void
+  onTextBlur: () => void // the person left the text box: time to ask for suggestions
   onRemove: () => void
 }
 
@@ -29,6 +30,7 @@ export default function InvoiceLineEditor({
   earlierIngredientLines,
   problems,
   onChange,
+  onTextBlur,
   onRemove,
 }: Props) {
   const { t } = useTranslation()
@@ -55,12 +57,16 @@ export default function InvoiceLineEditor({
             </option>
           ))}
         </select>
+        {line.suggested && (
+          <p className={fields.hint}>{t(`invoices.suggested.${line.suggested}`)}</p>
+        )}
       </div>
       <InvoiceField
         id={id('text')}
         label={t('invoices.textLabel')}
         value={line.text}
         onChange={(value) => onChange('text', value)}
+        onBlur={onTextBlur}
         errorCode={at('text')}
       />
       {line.kind === 'ingredient' && (

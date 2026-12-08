@@ -258,6 +258,21 @@
     "pantLabel": "Pant för raden (kr)",
     "pantHint": "Valfritt. Pant som hör till just den här varan. Den räknas aldrig in i ingrediensens pris.",
     "pantText": "Pant",
-    "pantUnder": "Pant:"
+    "pantUnder": "Pant:",
+    "matchesLink": "Det appen har lärt sig",
+    "suggested": {
+      "memory": "Föreslagen: du sparade samma text förut. Ändra om det inte stämmer.",
+      "words": "Föreslagen utifrån texten. Ändra om det inte stämmer."
+    }
+  },
+  "matches": {
+    "title": "Det appen har lärt sig",
+    "intro": "När du sparar en faktura kommer appen ihåg vad varje text betydde, och föreslår det nästa gång. Här kan du få den att glömma. Fakturor och priser påverkas inte.",
+    "loading": "Hämtar …",
+    "empty": "Inget sparat än. Spara en faktura så börjar appen lära sig.",
+    "forget": "Glöm",
+    "forgetLabel": "Glöm \"{{text}}\"",
+    "forgotten": "Glömde \"{{text}}\".",
+    "archived": "arkiverad"
   }
 }
