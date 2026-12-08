@@ -391,7 +391,7 @@ def add_price(
     checked = check_price(body, ingredient.unit_family, today)
     row = new_price_row(scope, ingredient, checked)
     scope.commit()
-    current = current_prices(scope, [ingredient.id])[ingredient.id]
+    current = current_prices(scope, [ingredient.id]).get(ingredient.id, row)
     return PriceAddedOut(
         price=price_out(row, ingredient.unit_family),
         current_price=price_out(current, ingredient.unit_family),

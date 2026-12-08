@@ -348,3 +348,19 @@ def test_no_response_names_another_person(anna, db):
     for text in texts:
         assert email not in text
         assert "created_by" not in text
+
+
+def test_every_changing_route_needs_the_csrf_header(anna):
+    cola = anna.make("Cola", first_price=GOOD_PRICE)
+    path = f"/{cola['id']}"
+    price_id = cola["current_price"]["id"]
+    for response in [
+        anna.client.post(anna.base, json={"name": "X", "unit_family": "volume"}),
+        anna.client.patch(anna.base + path, json={"archived": True}),
+        anna.client.post(anna.base + path + "/prices", json=GOOD_PRICE),
+        anna.client.delete(anna.base + path + f"/prices/{price_id}"),
+    ]:
+        assert response.status_code == 403
+        assert code(response) == "csrf_failed"
+    detail = anna.get(path).json()
+    assert detail["archived"] is False and len(detail["prices"]) == 1  # nothing happened
