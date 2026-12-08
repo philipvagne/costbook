@@ -145,6 +145,7 @@
     "archivedNote": "This ingredient is archived. It is hidden from the list and can't get new prices.",
     "archivedDone": "The ingredient is archived.",
     "restoredDone": "The ingredient is restored.",
-    "renameSave": "Save name"
+    "renameSave": "Save name",
+    "showArchived": "Show archived"
   }
 }

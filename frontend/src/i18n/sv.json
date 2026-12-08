@@ -145,6 +145,7 @@
     "archivedNote": "Den här ingrediensen är arkiverad. Den syns inte i listan och går inte att sätta pris på.",
     "archivedDone": "Ingrediensen är arkiverad.",
     "restoredDone": "Ingrediensen är återställd.",
-    "renameSave": "Spara namn"
+    "renameSave": "Spara namn",
+    "showArchived": "Visa arkiverade"
   }
 }

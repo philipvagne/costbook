@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useState } from 'react'
 import { useCreateIngredient, useIngredients, useUnits } from '../api/ingredients'
 import IngredientForm from '../components/IngredientForm'
@@ -11,7 +11,10 @@ import LoadError from '../components/LoadError'
 export default function IngredientsPage() {
   const { t } = useTranslation()
   const { venueId = '' } = useParams()
-  const list = useIngredients(venueId)
+  // "Show archived" lives in the address (?archived=1), so a link or the back button keeps it.
+  const [params, setParams] = useSearchParams()
+  const showArchived = params.get('archived') === '1'
+  const list = useIngredients(venueId, showArchived)
   const units = useUnits()
   const create = useCreateIngredient(venueId)
   const [today] = useState(() => stockholmToday()) // fixed while the page is open
@@ -51,6 +54,16 @@ export default function IngredientsPage() {
           {t('ingredients.newButton')}
         </button>
       )}
+      <label>
+        <input
+          type="checkbox"
+          checked={showArchived}
+          onChange={(event) =>
+            setParams(event.target.checked ? { archived: '1' } : {}, { replace: true })
+          }
+        />{' '}
+        {t('ingredients.showArchived')}
+      </label>
       {data.length === 0 ? (
         <p>{t('ingredients.empty')}</p>
       ) : (

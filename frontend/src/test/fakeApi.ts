@@ -2,7 +2,7 @@ import { vi } from 'vitest'
 
 // A pretend API for tests. Give it an answer per "METHOD /path"; it records every request so
 // tests can check what was sent (for example the CSRF header).
-type Answer = () => Response
+type Answer = (request: Request) => Response
 
 export function fakeApi(answers: Record<string, Answer>) {
   const requests: Request[] = []
@@ -13,7 +13,7 @@ export function fakeApi(answers: Record<string, Answer>) {
       const key = `${request.method} ${new URL(request.url).pathname}`
       const answer = answers[key]
       if (!answer) throw new Error(`No fake answer for ${key}`)
-      return answer()
+      return answer(request)
     }),
   )
   return requests

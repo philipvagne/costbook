@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { call } from './call'
 import { api } from './client'
 import { ApiError, codeFromError } from './errors'
@@ -44,6 +44,9 @@ function useRefreshIngredients(venueId: string) {
 export function useIngredients(venueId: string, includeArchived = false) {
   return useQuery({
     queryKey: listKey(venueId, includeArchived),
+    // Switching "show archived" keeps the old list on screen until the new one arrives, so the
+    // page (and a half-filled form on it) does not flash back to "loading".
+    placeholderData: keepPreviousData,
     queryFn: async () => {
       const { data, error } = await call(() =>
         api.GET('/api/venues/{venue_id}/ingredients', {

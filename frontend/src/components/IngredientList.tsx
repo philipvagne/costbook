@@ -29,10 +29,16 @@ export default function IngredientList({
   return (
     <ul className={styles.list}>
       {sortByName(ingredients).map((ingredient) => (
-        <li key={ingredient.id} className={styles.row}>
+        <li
+          key={ingredient.id}
+          className={ingredient.archived ? `${styles.row} ${styles.archived}` : styles.row}
+        >
           <span className={styles.name}>
             <Link to={`/v/${venueId}/ingredients/${ingredient.id}`}>{ingredient.name}</Link>
           </span>
+          {ingredient.archived && (
+            <span className={styles.tag}>{t('ingredients.archivedTag')}</span>
+          )}
           <span className={styles.kind}>{t(`ingredients.kind.${ingredient.unit_family}`)}</span>
           <span className={styles.priceBox}>
             {ingredient.current_price ? (
