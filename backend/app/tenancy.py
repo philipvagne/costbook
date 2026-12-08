@@ -103,6 +103,16 @@ class VenueScope:
         the transaction stays usable: `with scope.savepoint(): ...`."""
         return self._db.begin_nested()
 
+    def lock_venue(self) -> None:
+        """Wait for any other request that has locked THIS venue, then hold the lock until the
+        next commit or rollback. Used to count something against a limit without two requests
+        both slipping under it."""
+        self._db.execute(
+            select(type(self.venue).id)
+            .where(type(self.venue).id == self.venue_id)
+            .with_for_update()
+        )
+
     def rollback(self) -> None:
         self._db.rollback()
 

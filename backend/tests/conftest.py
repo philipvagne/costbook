@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.api.auth import get_email_sender
 from app.config import Settings, get_settings
 from app.db import get_db
+from app.fake_extractor import FakeExtractor
 from app.main import app
 from tests.fakes import FakeEmailSender
 
@@ -61,6 +62,12 @@ def no_rows_left_behind(_guard_engine):
         }
     left = {table: count for table, count in left.items() if count}
     assert not left, f"this test left rows in the test database (it committed): {left}"
+
+
+@pytest.fixture(autouse=True)
+def fake_extractor():
+    """The app reads uploads with the fake (the real start-up code does not run in most tests)."""
+    app.state.extractor = FakeExtractor()
 
 
 @pytest.fixture

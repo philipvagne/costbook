@@ -8,6 +8,7 @@ from app.api import (
     auth,
     errors,
     health,
+    imports,
     ingredients,
     invoices,
     match_memory,
@@ -53,6 +54,7 @@ app.include_router(units.router, prefix="/api")
 app.include_router(ingredients.router, prefix="/api")
 app.include_router(invoices.router, prefix="/api")
 app.include_router(match_memory.router, prefix="/api")
+app.include_router(imports.router, prefix="/api")
 app.include_router(venue_settings.router, prefix="/api")
 
 # The short-lived cookie Authlib needs during the Google redirect (see google_login.py). With no

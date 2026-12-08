@@ -35,7 +35,7 @@ _HEADER = {
     "document_type": "invoice",
     "supplier_name": "Fiktiva Drycker AB",
     "invoice_number": "SYN-1001",
-    "invoice_date": "2026-11-02",
+    "invoice_date": "2026-06-10",
 }
 
 _COLA = _line("Läsk Cola 24x33cl BRK", "4", "24", "33", "cl", "264.00", "1056.00")
@@ -72,7 +72,7 @@ SCENARIOS: dict[str, dict] = {
     "extras": {
         **_HEADER,
         "total_ex_moms": "3602.00",
-        "lines": [_COLA, _PANT, _VODKA, _FREIGHT, _plain("Kampanjrabatt", "-100.00")],
+        "lines": [_COLA, _PANT, _VODKA, _FREIGHT, _plain("Rabatt kampanj", "-100.00")],
     },
     # The invoice's own total is not what the lines add up to.
     "mismatch": {**_CLEAN, "total_ex_moms": "4400.00", "total_to_pay": None, "moms_total": None},

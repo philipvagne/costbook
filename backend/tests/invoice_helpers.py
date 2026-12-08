@@ -87,3 +87,19 @@ def suggest(venue, texts):
     return venue.client.post(
         invoices_url(venue, "/suggest"), json={"texts": texts}, headers=csrf(venue.me)
     )
+
+
+def imports_url(venue, path="/invoices") -> str:
+    return f"/api/venues/{venue.id}/imports{path}"
+
+
+def pdf(*words: str, size: int = 0) -> bytes:
+    """A (not really valid, but recognised) PDF holding the given words, padded to `size`."""
+    body = b"%PDF-1.4 " + " ".join(words).encode()
+    return body + b" " * max(0, size - len(body))
+
+
+def upload(venue, content: bytes, content_type="application/pdf", **kw):
+    """Send a file as the raw request body, the way the browser does (no file name at all)."""
+    headers = {**csrf(venue.me), "Content-Type": content_type}
+    return venue.client.post(imports_url(venue), content=content, headers=headers, **kw)
